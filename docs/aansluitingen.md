@@ -1,15 +1,9 @@
 # Zarlar ROOM: aansluitingen bij de overstap van Photon naar ESP32-C6
 
-*v0.5 — 25 nov 2026 — Filip Delannoy (FiDel). Status: plan; B&B in montage.*
-> **De standaard staat in [`ROOM_STANDAARD.md`](ROOM_STANDAARD.md).** Bij twijfel geldt de standaard.
+*v0.6 — 28 nov 2026 — Filip Delannoy (FiDel).*
+> **De standaard staat in [`ROOM_STANDAARD.md`](ROOM_STANDAARD.md)**; bij twijfel geldt de standaard. **De B&B** staat apart in [`BANDB.md`](BANDB.md). Bron: `Zarlar_Photon_inventaris_v3.xlsx` (Photon-sketches R1–R8).
 
-*Bron: inventaris `Zarlar_Photon_inventaris_v3.xlsx` (Photon-sketches R1–R8, tekening "ACCESS-WASPL bedrading").*
-
-**Historiek**
-- v0.5 (25 nov 2026): opgeruimd: sketch-eisen (allemaal uitgevoerd in ROOM v3.4–v3.8a), ACCESS-buffer (hoort in `ESP32C6_ACCESS`) en afgehandelde open punten weg; B&B op 5 Powerpixels + pixelmodi.
-- v0.1–v0.4 (4–16 nov 2026): eerste voorstellen, geen eigen printje voor de rooms, CO2 via de SCD41, B&B-verlichting via Powerpixels.
-
-De Photons in de rooms worden vervangen door een ESP32-C6 op het Zarlar shield. **Een ESP32-pin mag nooit meer dan 3,3 V zien.** Dit document beschrijft wat er per room aangesloten wordt (§1), wat er per room aan de bestaande sensoren moet gebeuren (§2), de B&B in detail (§2.4) en wat er bij een nieuwe SCD41 te doen is (§3). ACCESS (buitenlicht) staat in de repo `ESP32C6_ACCESS`.
+De Photons in de rooms worden vervangen door een ESP32-C6 op het Zarlar shield. **Een ESP32-pin mag nooit meer dan 3,3 V zien.** Dit document beschrijft wat er per room aangesloten wordt (§1), wat er per room aan de bestaande sensoren moet gebeuren (§2) en wat er bij een nieuwe SCD41 te doen is (§3). ACCESS (buitenlicht) staat in de repo `ESP32C6_ACCESS`.
 
 ---
 
@@ -23,7 +17,7 @@ Photon-pinnen nagekeken in de productiesketches; ESP32-IO volgens de shield-mapp
 | DHT22 | D6 | RoomSense | IO6 | 3,3 V | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | PIR MOV1 | D5 | RoomSense | IO5 | AM312, 3,3 V | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | LDR kamerlicht | A3 | RoomSense | IO1 | 3,3 V (analoog) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Pixels / Powerpixels | D4 | Pixel-line | IO4 | 5 V-strip, data 3,3 V | ✅ 5 Powerpixels + 12 pixels | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ 2 Powerpixels + 12 klokpixels |
+| Pixels / Powerpixels | D4 | Pixel-line | IO4 | 5 V-strip, data 3,3 V | ✅ 5 Powerpixels + strook 12 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ 2 Powerpixels + 12 klokpixels |
 | **SCD41** CO2 + temp + vocht | — | I2C bij de controller | IO13 SDA / IO11 SCL | 3,3 V | ✅ | ✅ | — | — | — | — | ✅ tv-wand |
 | Thermostaatcontact | A6 | Option pin 2 | IO10 | contact naar GND | ✅ | ✅ | ✅ | via HVAC | ✅ | via HVAC | via HVAC |
 | (vrij) | A4 | Option pin 4 | IO18 | — | reserve (GP4) |||||||
@@ -53,7 +47,7 @@ Photon-pinnen nagekeken in de productiesketches; ESP32-IO volgens de shield-mapp
 
 | Room | RoomSense-kant | Option-kant | Nieuw |
 |---|---|---|---|
-| **R1 B&B** | ✅ al op 3V3 | TSTAT: blijft. MOV2 (HC-SR501, trap): blijft op 5 V, signaal meten. CM1106: **verwijderd**. | SCD41 bij de controller. 5 Powerpixels (TRIO) + 12 pixels, zie §2.4. |
+| **R1 B&B** | ✅ al op 3V3 | TSTAT: blijft. MOV2 (HC-SR501, trap): blijft op 5 V, signaal meten. CM1106: **verwijderd**. | SCD41 bij de controller. 5 Powerpixels (TRIO) + strook van 12, zie [BANDB](BANDB.md). |
 | **R2 BADK** | ombouwen naar 3V3 | TSTAT: blijft. | SCD41 bij de controller. |
 | **R3 INKOM** | ombouwen naar 3V3; **stofsensor (Sharp) loskoppelen** | TSTAT: blijft. MOV2 (toilet + vestiaire, 2 PIR's): blijft op 5 V, signaal meten. **Alert-LDR loskoppelen.** | — |
 | **R4 KEUK** | ombouwen naar 3V3 | niets (TSTAT via HVAC); Option-kabel niet nodig | — (CO2 verhuist naar ZITPL) |
@@ -72,53 +66,6 @@ Per room, met de kabels aangesloten op de sensoren maar **nog niet op het shield
 
 Tip: een **1 kΩ in serie** op de MOV2-ader (bv. in het klemmenbordje) beschermt de ESP32 als er toch eens iets misloopt, en hindert de werking niet.
 
-### 2.4 B&B: verlichting via Powerpixels (16 nov 2026)
-
-Regels: [`ROOM_STANDAARD.md`](ROOM_STANDAARD.md) §1.3. Bron: tekening "ACCESS1-BB bedrading" (16/11).
-
-| Pixel | Powerpixel | Lichtkring (12 V) | Stroom (tekening 18/11) | Zekering | Externe schakelaar (override) |
-|---|---|---|---|---|---|
-| 0 | TRIO, 3 kanalen parallel | **Spanlampen** — modus beweging MOV1 | ±3 A | 4 A | ✅ ingangsdeur |
-| 1 | TRIO, 3 kanalen parallel | Bedlampjes (bolletjes 0,1 A) + **ledstrip vloermat ingang** (0,5 A) | ±0,6 A | 2 A (1 A volstaat) | — |
-| 2 | TRIO, 3 kanalen parallel | Tafelspot (lamp nog te kiezen) | ≤ 2 A | 2 A | ✅ ingangsdeur |
-| 3 | TRIO, 3 kanalen parallel | Badkamer: glasdallen 3 A + WC 1 A | 4 A | 5 A | ✅ badkamer |
-| 4 | TRIO, 3 kanalen parallel | **Leeslampjes** (lampjes nog te kiezen) | ≤ 2 A | 2 A | — |
-| 5–16 | gewone pixels | 12 pixels (treden: 3 naar de badkamer, 9 aan de voet van het bed) | — | — | — |
-
-Volgorde op de pixel-line volgens de tekening "ACCESS3-BB bedrading" van 18/11 (versie 22:26): ESP32 (IO4) → Powerpixel 0 → 1 → 2 → 3 → 4 → 12 pixels = **17 pixels** in `/settings`.
-
-**Metingen 18/11 (FiDel):**
-- **Zekeringen op maat** (tekening 18/11): sloten 2 A, leeslampjes 2 A, badkamer 5 A, tafelspot 2 A, bedlampjes + mat 2 A, spanlampen 4 A, fix-draadjes 2 A; 24 V 2 A, 5 V 2 A. Regel: zekering op maat, ±1,25–1,5× de stroom (ROOM-standaard §1.3).
-- **Ongebruikte lijnen** vanaf de Powerpixels (nog te beslissen met Mireille, Maarten en Céline): **Douche rechts**, **Douche links** (strips of niet) en **Leeslampje mansarde** (kleinste bed op de halve verdieping). Elk zou een eigen Powerpixel krijgen (één per lichtkring).
-- **Ledstrip vloermat ingang:** ±1 m strip op het trapje aan de ingangsdeur, op Powerpixel 1 samen met de bedlampjes; brandt automatisch als het donker is en gaat uit in BED-modus → pixel 1 in `/settings` op **nachtlampje** (sinds ROOM v3.8a).
-- **Constante-stroom-drivers:** overal **300 mA**, telkens **2 LED's in serie**: buitenlampen op 24 V (ACCESS), en de leeslampjes in de slaapkamer van het huis (schuur) op 12 V. In de B&B zijn de leeslampjes nog te kiezen.
-- **Voedingen (centraal, in metalen kastjes in de kelder):** 5 V (opschrift 70 A, maar vermoedelijk nu een **5V/20A**-voeding; weinig verbruik op 5 V), 12 V / 13 A, 24 V / 6,5 A, voor het hele huis. **Bij het plaatsen van langere pixelstrings:** 5 V meten aan het einde onder last; lange strings eventueel een eigen 5V-voeding dichtbij. Gevoed via een 230V/16A-lijn met **hoofdschakelaar in de zekeringkast aan de keldertrap** (zet alles tegelijk af; eerst daar afzetten vóór je een kastje opent, want 230 V zit er op open verdeelstrips). Vanuit de kastjes lopen **stijgleidingen van 6 mm²** naar de **DC-zekeringkast in de badkamer** (FiDel 18/11). Aandachtspunten: spanningsval op 5 V over de lange stijgleiding (meten onder last), 110/220V-schakelaar van de Chinese voeding op 220V, aarding van kast en voedingen, stof uit de verluchting. Alle B&B-kringen samen aan (±3 + 4 + 2 + 0,6 + 2 A + sloten) kan de 12V-voeding al dicht bij 13 A brengen; in de praktijk branden ze zelden allemaal tegelijk. Bij stap 13 van het opstartplan ook **12 V meten op het B&B-bord met alle lampen aan** (spanningsval over de lange kabel uit de kelder).
-
-- **Fix-draadjes** van de vijf Powerpixels naar **+12V**, via een eigen zekering van 2 A in het 12V-blok (tekening "ACCESS3-BB bedrading", 16/11).
-- De drie schakelaars zijn van Maarten (twee aan de ingangsdeur, één in de badkamer). Ze blijven, parallel over OUT–GND: bewust compromis, faalveilig zonder domotica. De controller ziet niet dat een lamp via de schakelaar brandt.
-- Bewust **niet** gedaan: de R/G/B-kanalen van één Powerpixel over drie kringen verdelen (zou 2 printjes besparen, maar maakt de sketch complexer).
-- Hetzelfde bord draagt ook **ACCESS3**: buitenlicht N2, E1, E2 via **drie 24V-drivers van 300 mA** (één per LED-paar; tekening aan te passen, 18/11). Getest 18/11: **N2 geeft niets** en **E1 is defect** (meestal ±20 mA, af en toe 300 mA); E2 werkt. Herstel met Maarten (ladder). Zie `ACCESS_STANDAARD.md` in `ESP32C6_ACCESS`.
-
-**Veilig monteren en opstarten (B&B + ACCESS3)**
-
-*Montage (alles spanningsloos)*
-1. Voedingen uit, 230V los.
-2. Alles monteren en bedraden, elke draad aan beide uiteinden labelen. **Zekeringen nog niet** plaatsen, **ESP32's nog niet** insteken.
-3. Weerstand meten: +5V, +12V en +24V elk tegen GND én tegen elkaar: nergens kortsluiting.
-4. Polariteit nakijken van lampen, LED-drivers en LED-paren buiten.
-
-*Opstarten, stap voor stap*
-
-5. Voedingen aan, nog zonder zekeringen: 5V, 12V en 24V meten op de rails.
-6. **5V-zekering** plaatsen: 5V meten op de aansluitingen van beide ESP32's en op de pixel-line.
-7. Met de ESP32 nog los **elke signaalader** op Sense en Option meten (PIR's, reeds, PWM-ingang van de drivers): nergens boven **3,3 V**.
-8. **Zekering van het fix-draadje** plaatsen: 12V meten op het fix-draadje van elke Powerpixel. Er mag geen lamp branden.
-9. **Lampzekeringen één voor één** plaatsen: geen lamp mag vanzelf aangaan. Per kring Maartens schakelaar testen (aan/uit).
-10. **24V-zekering** plaatsen: kijken hoe de drivers reageren zonder PWM-signaal (uit, of volledig aan?).
-11. **Eerst de B&B-ESP32** insteken (geflasht met de laatste ROOM-sketch), `/json` nakijken. In `/settings`: kamernaam, IP .75, en per pixel de naam en modus: 0 Spanlampen (beweging MOV1), 1 Bedlampjes + vloermat (nachtlampje), 2 Tafelspot, 3 Badkamer, 4 Leeslampjes (manueel), Powerpixels met eigen kleur wit; aantal gewone pixels **5**, effectstrook **12** pixels "Treden" (effect één voor één ademen). Elke Powerpixel apart testen. Diagnose → eenmaal "Ongebruikte NVS-gegevens wissen". Op het Dashboard R-BandB op **actief** zetten (logging).
-12. Dan de **ACCESS3-ESP32** insteken: PWM E, PWM N2, PIR E, PIR N2 en de reeds testen.
-13. Na **een uur** branden: Powerpixels, drivers en zekeringhouders voelen, schroefklemmen natrekken.
-
 ## 3. Bij elke nieuwe SCD41
 
 1. **Draadkleuren doormeten** van het meegeleverde kabeltje (op de print: SDA – SCL – GND – VCC). Niet vertrouwen op rood = VCC. VCC op **3,3 V**. Extra pull-ups zijn niet nodig (3,3 kΩ op het shield).
@@ -127,8 +74,8 @@ Volgorde op de pixel-line volgens de tekening "ACCESS3-BB bedrading" van 18/11 (
 
 ## 4. Uitrol
 
-1. B&B als eerste room: MOV2 meten (§2.3), SCD41 plaatsen, opstarten volgens §2.4.
-2. De andere rooms één per één: RoomSense ombouwen naar 3V3, meten, ESP32 in de plaats van de Photon, zelfde sketch.
+1. B&B als eerste room: opstarten volgens [BANDB](BANDB.md) §5.
+2. De andere rooms één per één: RoomSense ombouwen naar 3V3, meten (§2.3), ESP32 in de plaats van de Photon, zelfde sketch. Na het instellen het configbestand downloaden naar `bin/`.
 
 ## 5. Open punt
 

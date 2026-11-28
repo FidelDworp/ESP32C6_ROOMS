@@ -1,6 +1,6 @@
 # ROOM-standaard (Zarlar)
 
-*v1.6 — 25 nov 2026 — Filip Delannoy (FiDel). Status: **vastgelegd**.*
+*v1.7 — 28 nov 2026 — Filip Delannoy (FiDel). Status: **vastgelegd**.*
 
 Elke room in Zarlardinge gebruikt **dezelfde hardware en dezelfde sketch**. Dit document legt vast wat er in een room zit en wat er bewust níet in zit. Het is het antwoord op jaren "feature creep": telkens een nieuwe sensor op de Photon-rooms deed hard- en software steeds verder uit elkaar lopen.
 
@@ -15,9 +15,9 @@ Wat per room verschilt, is een **instelling** in `/settings` (opgeslagen in NVS)
 | Controller | ESP32-C6-DevKitM-1 (32 pinnen, 16 MB flash) op het **Zarlar shield** |
 | Sensorbox | **RoomSense** op **3,3 V** (shield-jumper Sense pin 8 op 3V3): DS18B20, DHT22, PIR (AM312), LDR |
 | Optielijn | **Option**-kabel: levert 5 V (pin 1) én 3V3 (pin 8) |
-| Pixel-line | Pixels en Powerpixels (zie §1.3) |
+| Pixel-line | Max. 20 pixels/Powerpixels, daarna optioneel één effectstrook van 0–300 pixels (zie §1.3) |
 | I2C-bus | Bij de controller, SDA IO13 / SCL IO11, 3,3 V. Pull-ups 3,3 kΩ op het shield |
-| USB van de devkit | **Alleen de poort "UART"** (voeding, flashen, seriële monitor). IO12/IO13 zijn de ingebouwde USB (D−/D+); de ROOM-sketch schakelt die USB uit en gebruikt ze als gewone pinnen. Compileren met **USB CDC On Boot = Disabled** (sinds v3.4.2, 9/11) |
+| USB van de devkit | **Alleen de poort "UART"** (voeding, flashen, seriële monitor). IO12/IO13 zijn de ingebouwde USB (D−/D+); de ROOM-sketch schakelt die USB uit en gebruikt ze als gewone pinnen. Compileren met **USB CDC On Boot = Disabled** |
 
 **Gouden regel: een ESP32-pin ziet nooit meer dan 3,3 V.** De voeding van een sensor mag 5 V zijn, het signaal niet. Elke ader meten vóór aansluiten ([`aansluitingen.md`](aansluitingen.md) §2.3).
 
@@ -41,7 +41,7 @@ Wat per room verschilt, is een **instelling** in `/settings` (opgeslagen in NVS)
 
 ### 1.3 Pixel-line: pixels en Powerpixels
 
-Op de pixel-line kunnen gewone adresseerbare RGB-pixels én **Powerpixels** hangen, door elkaar.
+Op de pixel-line kunnen gewone adresseerbare RGB-pixels én **Powerpixels** hangen, door elkaar (max. 20, elk met naam, modus en kleur). Daarna kan op dezelfde datalijn **één effectstrook** volgen (0–300 pixels, één lamp met effecten zoals ademen of regenboog, geen instellingen per pixel). Bij een lange strook: 5 V meten aan het einde onder last en de max. stroom instellen.
 
 **Powerpixel** = eigen ontwerp van FiDel: hij wordt aangestuurd **zoals een gewone pixel** (zelfde dataprotocol, zelfde plaats in de reeks), maar de chip stuurt **MOSFET's** in plaats van ledjes. Zo bedient één "pixel" zware LED-verlichting of een RGB-strip (muurspots, tv-achtergrond, plafondlicht).
 
@@ -71,12 +71,12 @@ De pinnen van RoomSense en Option die niet voor de kern of de opties gebruikt wo
 |---|---|---|---|---|
 | **GP1** | RoomSense | 4 | IO12 | digitaal in / uit / PWM |
 | **GP2** | RoomSense | 5 | IO7 | digitaal in / uit / PWM |
-| **GP3** | Option | 3 | IO2 | **Generic ADC** in volt (sinds v3.5.2): bijnaam en factor voor een spanningsdeler in `/settings`, `/json` `ar`. Max. ±3,1 V op de pin |
+| **GP3** | Option | 3 | IO2 | **Generic ADC** in volt: bijnaam en factor voor een spanningsdeler in `/settings`, `/json` `ar`. Max. ±3,1 V op de pin |
 | **GP4** | Option | 4 | IO18 | digitaal in / uit / PWM |
 
-- GP3 is de analoge ingang. GP1, GP2 en GP4 krijgen in v3.9 per pin in `/settings` een **modus** (uit · digitale ingang · digitale uitgang · PWM-uitgang), **bijnaam** en pull-up aan/uit.
+- GP3 is de analoge ingang. GP1, GP2 en GP4 krijgen later (pas als er een toepassing is) per pin in `/settings` een **modus** (uit · digitale ingang · digitale uitgang · PWM-uitgang), **bijnaam** en pull-up aan/uit.
 - **Zichtbaar** op `/advanced` (en de landingspagina als hij aan staat), in `/json` en dus in de Sheet.
-- Uitgangen zijn bedienbaar via een eigen adres (gepland, zie README).
+- Uitgangen worden bedienbaar via een eigen adres (gepland, zie het plan in [ROOMS_OVERDRACHT](ROOMS_OVERDRACHT.md)).
 - Standaardmodus na de eerste flash: **uit** (pin is ingang zonder pull-up: veilig).
 - Op de ESP32-C6 is **alleen IO0–IO6 analoog** (ADC1). IO7 en IO12 zijn dus enkel digitaal. (Daarom werkte de Sharp-stofsensor op IO7 nooit op de ESP32.)
 - Ook hier: **maximaal 3,3 V** op de pin. Een LED-module of relais op 5 V gaat via een buffer of transistor.
@@ -99,10 +99,11 @@ De pinnen van RoomSense en Option die niet voor de kern of de opties gebruikt wo
 
 - **Eén sketch** `ESP32_C6_ROOM` voor alle rooms. Kamernaam, pixels, sensoren en opties stel je per controller in via `/settings`.
 - **Vast IP** per room, Apple Home via de RPi-bridge (geen Matter op de ESP32), logging via het Dashboard naar de Sheet (de room post zelf niets).
-- **Pixels:** elke pixel heeft een modus (manueel · beweging MOV1 · beweging MOV2 · nachtlampje) en optioneel een eigen kleur, in `/settings` (sinds v3.8a). Een Powerpixel met parallelle kanalen krijgt eigen kleur wit.
-- **WiFi:** blijft zelf herverbinden; zonder router een nood-AP `ROOM-<naam>` (192.168.4.1) met normale werking; bereikbaar als `<kamernaam>.local` (sinds v3.6).
-- **DHT22 met de eigen uitlezing** van de sketch (sinds v3.4.4), nooit met de Adafruit-DHT-bibliotheek (interrupt-watchdog-herstarts).
-- **Overstap van een oude sketch (met Matter):** na de eerste flash in `/settings` → Diagnose eenmaal "Ongebruikte NVS-gegevens wissen" (sinds v3.4.5).
+- **Pixels:** elke pixel heeft een modus (manueel · beweging MOV1 · beweging MOV2 · nachtlampje) en optioneel een eigen kleur, in `/settings`. Een Powerpixel met parallelle kanalen krijgt eigen kleur wit. De effectstrook heeft één modus, één effect en één kleur.
+- **Configbestand per room** (`/settings` → Downloaden) in `bin/`: een defecte controller is zo snel vervangen ([CONTROLLER_VERVANGEN](CONTROLLER_VERVANGEN.md)).
+- **WiFi:** blijft zelf herverbinden; zonder router een nood-AP `ROOM-<naam>` (192.168.4.1) met normale werking; bereikbaar als `<kamernaam>.local`. Vast IP onder .100 (buiten de DHCP-reeks).
+- **DHT22 met de eigen uitlezing** van de sketch, nooit met de Adafruit-DHT-bibliotheek (interrupt-watchdog-herstarts).
+- **Overstap van een oude sketch (met Matter):** na de eerste flash in `/settings` → Diagnose eenmaal "Ongebruikte NVS-gegevens wissen".
 - **`/json` is een contract.** Keys en bedieningsadressen wijzigen alleen met uitdrukkelijk akkoord (Dashboard, Portal, RPi-bridge en Sheet hangen ervan af). Nieuwe keys komen achteraan.
 - **Een uitgeschakelde optie** voert geen code uit, maar haar `/json`-keys blijven bestaan (waarde 0 of leeg). Zo blijven Dashboard en Sheet voor elke room gelijk.
 
@@ -115,12 +116,4 @@ De pinnen van RoomSense en Option die niet voor de kern of de opties gebruikt wo
 
 ## 4. Historiek
 
-| Versie | Datum | Wat |
-|---|---|---|
-| v1.6 | 25 nov 2026 | Pixelmodi en eigen kleur per pixel (ROOM v3.8a) |
-| v1.5 | 22 nov 2026 | GP3 = Generic ADC in volt (`ar`); LDR-schaal 100 = licht; WiFi-gedrag en mDNS (ROOM v3.5.2–v3.6) |
-| v1.4 | 18 nov 2026 | Zekering per lichtkring op maat in plaats van vast 2 A (B&B: badkamer 4 A, spanlampen 3 A) |
-| v1.3 | 16 nov 2026 | Regels voor Powerpixels (§1.3): één TRIO per lichtkring met de kanalen parallel (geen R/G/B-verdeling), sketch ongewijzigd (vrije RGB per pixel blijft voor RGB-strips), fix-draadje naar +12V, externe schakelaar als override toegelaten |
-| v1.2 | 11 nov 2026 | USB-poort "UART" i.p.v. "USB" (IO12/IO13 = USB D−/D+), I2C-pull-ups 3,3 kΩ op het shield, DHT22 alleen met de eigen uitlezing, NVS opruimen na overstap van Matter |
-| v1.1 | 7 nov 2026 | TSL2561 nooit meer op een room, wel op ACCESS of OUTSIDE |
-| v1.0 | 6 nov 2026 | Eerste vastgelegde standaard: kern, opties, Powerpixels, generieke I/O (GP1–GP4), buitenlicht en klok naar eigen controllers, TSL2561 uit de room |
+v1.0 (6/11/2026) eerste vastgelegde standaard · v1.1 TSL2561 nooit meer op een room · v1.2 USB-poort "UART", I2C-pull-ups, eigen DHT22-uitlezing · v1.3 regels voor Powerpixels · v1.4 zekering per kring op maat · v1.5 GP3 = Generic ADC, LDR 100 = licht, WiFi en mDNS · v1.6 pixelmodi en eigen kleur · **v1.7 (28/11)** effectstrook, configbestand, opgekuist.
