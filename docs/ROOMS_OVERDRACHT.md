@@ -19,7 +19,7 @@ Start van een **nieuw gesprek met Claude** over de ROOM-sketch en de overstap va
 
 | Controller | Adres | Stand |
 |---|---|---|
-| **room80** (testbord, eetplaats) | 192.168.0.80 · `eetplaats.local` | **ROOM v3.10** (26/11); v3.11, **v3.12** (config bewaren/terugzetten) en **v3.13** (netwerklessen) klaar (28/11), na elkaar te testen |
+| **room80** (testbord, eetplaats) | 192.168.0.80 · `eetplaats.local` | **ROOM v3.13** (28/11 ±21:50). v3.12 getest (downloaden + terugzetten werkt). v3.13: nog te testen met de router 2–3 min uit (nood-AP met de gsm erop moet blijven staan; daarna komt room80 vanzelf terug) |
 | B&B | 192.168.0.75 · R-BandB | in montage (Trespa-plaat), opstarten volgens `aansluitingen.md` §2.4 |
 | Dashboard (matrix, logging) | 192.168.0.60 | v6.6 |
 | RPi (portal + Apple Home-bridge) | 192.168.0.50:3000 | bijgewerkt 26/11 (bridge v0.8.1, tab Lichten met namen) |

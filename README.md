@@ -11,7 +11,7 @@ Room-controllers van het Zarlar-thuisautomatiseringssysteem (Zarlardinge): een E
 
 | | |
 |---|---|
-| **Sketch** | **v3.13** — map `ESP32_C6_ROOM/`, klaar om te uploaden: `bin/ESP32_C6_ROOM_v3.12.ino.bin`, daarna `v3.13` (na elkaar testen); v3.11 = terugval. Nieuw bord: `bin/ESP32_C6_ROOM_v3.13_VOLLEDIG.bin` |
+| **Sketch** | **v3.13** — map `ESP32_C6_ROOM/`, klaar om te uploaden: `bin/ESP32_C6_ROOM_v3.13.ino.bin` (draait op room80 sinds 28/11); v3.12 = terugval. Nieuw bord: `bin/ESP32_C6_ROOM_v3.13_VOLLEDIG.bin` |
 | **Controller vervangen** | Stappenplan voor Maarten: [`docs/CONTROLLER_VERVANGEN.md`](docs/CONTROLLER_VERVANGEN.md) (firmware via de browser, configbestand terugzetten) |
 | **Draait op** | room80: `192.168.0.80` · `http://eetplaats.local/` — testbord met alle sensoren, rij R-EETPL op de Dashboard-matrix |
 | **Volgende room** | B&B (`.75`, R-BandB), in montage |
