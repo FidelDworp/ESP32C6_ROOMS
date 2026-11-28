@@ -6,7 +6,8 @@ Samengevat. Elke versie in detail: de git-geschiedenis van de repo. Versienummer
 
 | Versie | Datum | Wat |
 |---|---|---|
-| **v3.13** | 28/11/2026 | **Netwerklessen** (uit VAKANTIEHUIZEN v1.14b–d): vast IP met DNS router + 8.8.8.8, nagekeken na verbinden en elke minuut, regel DNS op /advanced; setupmodus enkel AP; nood-AP zoekt niet naar de router zolang er iemand op zit; geen SNTP (datum/tijd in de kop van de browser) |
+| **v3.14** | 28/11/2026 | Oude NVS-sleutel `sun_en` (zonlichtsensor) wordt bij de opstart gewist; kop van de sketch ingekort (changelog staat hier) |
+| **v3.13** | 28/11 | **Netwerklessen** (uit VAKANTIEHUIZEN v1.14b–d): vast IP met DNS router + 8.8.8.8, nagekeken na verbinden en elke minuut, regel DNS op /advanced; setupmodus enkel AP; nood-AP zoekt niet naar de router zolang er iemand op zit; geen SNTP (datum/tijd in de kop van de browser) |
 | **v3.12** | 28/11 | **Config bewaren en terugzetten** (zoals VAKANTIEHUIZEN v1.16/v1.17): `/config.json` (alle NVS-sleutels met label, volgorde van /settings, wachtwoorden `***`, blobs hex), `POST /config_restore` (type uit `CFG_LABELS`), blok "Configuratie bewaren" op /settings; `…_VOLLEDIG.bin` + CONTROLLER_VERVANGEN |
 | v3.11 | 26/11 | /advanced: schakelaar van nachtlampjes en manuele pixels = echte stand (leek omgekeerd); live strookinstellingen onder de strookrij; snelheid 2–60 s; strooknaam achteraan in `/capabilities` |
 | v3.10 | 26/11 | **Lange effectstrook:** max. 20 gewone pixels + strook 0–300 op dezelfde lijn; regenboog en kleurwissel; max. stroom met afzwakking; lengte live; `t`/`u` één teken extra; migratie van de v3.8b-strook |
