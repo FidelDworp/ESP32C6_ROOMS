@@ -89,7 +89,8 @@ Keys en bedieningsadressen wijzigen alleen met uitdrukkelijk akkoord: Dashboard,
 
 ## 7. Google Sheet en Apps Script
 
-Sheet "R-ROOMS Log" (`1UiaexdpgpL3XjPWHNdMEbJ18_H9yp1w_VN8VBdVCpY0`), tabblad **"Data"**, Apps Script v1.6 (`GoogleScript/ROOM_GoogleScript.gs`). Het **Dashboard** (`.60`) haalt `/json` op en post elke 5 min één rij per room; de room post zelf niets. Een nieuwe room verschijnt pas als hij op het Dashboard → `/settings` op **actief** staat. Kamerfilter in **C1**; ontbrekende meting of `null` = lege cel; nieuwste rij onderaan.
+Sheet "R-ROOMS Log" (`1UiaexdpgpL3XjPWHNdMEbJ18_H9yp1w_VN8VBdVCpY0`), tabblad **"Data"**, Apps Script v1.6a (`GoogleScript/ROOM_GoogleScript.gs`). Het **Dashboard** (`.60`) haalt `/json` op en post elke 5 min één rij per room; de room post zelf niets. Een nieuwe room verschijnt pas als hij op het Dashboard → `/settings` op **actief** staat. Kamerfilter: keuzelijst in **C1** (ALL of één kamer; verbergt rijen, wist niets), filter vanaf rij 1 zodat de knopjes in de zwarte balk staan; ontbrekende meting of `null` = lege cel; nieuwste rij onderaan.
+- **Grafiek voor één kamer:** (a) grafiek op een ander tabblad van kolom A + de meting (bv. M = CO2) volgt de keuze in C1, als "Verborgen en gefilterde gegevens weergeven" uit staat; of (b) vast per kamer: nieuw tabblad met `=QUERY(Data!A3:M; "select A, M where C = 'Eetplaats'"; 0)` in A1 en daarop een lijndiagram.
 - **Kolom N "Licht LDR":** vóór 22/11 21:07 = 100 donker, erna = 100 licht. Kolom AK = `ak`.
 - **Script wijzigen:** Implementeren → Implementaties beheren → potlood → **Nieuwe versie** (nooit "Nieuwe implementatie": dan verandert de URL). Na een kolomwijziging `archiveerEnNieuweKoppen()` of `setupHeaders()` uitvoeren.
 

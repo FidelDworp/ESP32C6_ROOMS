@@ -1,8 +1,12 @@
 // ============================================================
-// ROOM CONTROLLER DATA LOGGER - Google Apps Script v1.6
+// ROOM CONTROLLER DATA LOGGER - Google Apps Script v1.6a
 // Ontvangt JSON-push van de Zarlar Dashboard (room controllers)
 // en logt naar Google Sheet, tabblad "Data" — één tabblad voor alle kamers.
 //
+// v1.6a (28nov26): de kamerfilter begint op rij 1 (zwarte balk) i.p.v. rij 2, zodat de filterknopjes niet
+//   meer in de kolomkoppen staan (zoals VAKANTIEHUIZEN v1.3b). Criterium = formule "koprij OF gekozen kamer",
+//   zodat rij 2 altijd zichtbaar blijft. Kolommen ongewijzigd: geen archivering nodig; na "Nieuwe versie"
+//   in C1 opnieuw een kamer kiezen.
 // v1.6 (20nov26):
 //   - Nieuwe kolomindeling (43 kolommen). A–M ongewijzigd (grafiek "CO2" blijft werken).
 //     Eruit: Stof (l), Zon (n), Beam waarde/alert (aa, ab).
@@ -163,11 +167,24 @@ function applyRoomFilter_(sheet, keuze) {
   const bestaand = sheet.getFilter();
   if (bestaand) bestaand.remove();
   if (!keuze || keuze === "ALL") return;
+  // v1.6a: filter vanaf rij 1, zodat de filterknopjes in de zwarte balk staan en niet in de koppen (rij 2).
+  // Rij 2 valt dan binnen de gefilterde rijen: de formule laat de koprij altijd staan.
+  // Geen komma's of puntkomma's in de formule (werkt in elke taalinstelling van de Sheet).
   const lastRow = Math.max(sheet.getLastRow(), HEADER_ROWS + 1);
-  const range = sheet.getRange(HEADER_ROWS, 1, lastRow - HEADER_ROWS + 1, NCOLS);
-  const filter = range.createFilter();
-  filter.setColumnFilterCriteria(ROOM_COL,
-    SpreadsheetApp.newFilterCriteria().whenTextEqualTo(keuze).build());
+  const range = sheet.getRange(1, 1, lastRow, NCOLS);
+  const kol = columnLetter_(ROOM_COL);
+  const kop = String(COLUMNS[ROOM_COL - 1][0]).replace(/"/g, '""');
+  const kamer = String(keuze).replace(/"/g, '""');
+  const formule = '=(($' + kol + '2="' + kop + '")+($' + kol + '2="' + kamer + '"))>0';
+  range.createFilter().setColumnFilterCriteria(ROOM_COL,
+    SpreadsheetApp.newFilterCriteria().whenFormulaSatisfied(formule).build());
+}
+
+// Kolomnummer (1 = A) naar letter(s), bv. 3 -> "C", 43 -> "AQ".
+function columnLetter_(n) {
+  let s = "";
+  while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
 }
 
 // Voeg een room toe aan de keuzelijst als die nog niet bestaat. Geeft true als de lijst wijzigde.
@@ -255,7 +272,7 @@ function setupHeaders() {
        .setHorizontalAlignment("center");
   setRoomDropdown_(sheet, JSON.parse(PropertiesService.getDocumentProperties().getProperty("rooms") || "[]"));
   keuze.setValue("ALL");
-  sheet.getRange("D1").setValue("ROOM CONTROLLER DATA LOGGER v1.6  |  " + ss.getUrl())
+  sheet.getRange("D1").setValue("ROOM CONTROLLER DATA LOGGER v1.6a  |  " + ss.getUrl())
        .setFontStyle("italic").setHorizontalAlignment("left");
   sheet.setRowHeight(1, 24);
 
