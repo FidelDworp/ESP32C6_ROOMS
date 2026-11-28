@@ -1,269 +1,16 @@
-// ESP32-C6 ROOM v3.13 — 28 nov 2026 — zonder Matter
-// Zarlar thuisautomatisering — Room controller (Apple Home via de RPi-bridge, niet meer via Matter op de ESP32)
-// Filip Delannoy — Zarlardinge (BE)
+// ESP32-C6 ROOM v3.14 — 28 nov 2026 — zonder Matter
+// Zarlar thuisautomatisering — Room controller, één sketch voor alle kamers (verschillen = /settings, NVS)
+// Filip Delannoy — Zarlardinge (BE) — repo FidelDworp/ESP32C6_ROOMS
 //
-// ARDUINO IDE (sinds v3.4.2): Tools → USB CDC On Boot = **Disabled**. Seriële monitor en flashen via de
-//   USB-C-poort "UART" van de devkit (115200 baud). De poort "USB" (IO12/IO13) wordt niet meer gebruikt.
+// ARDUINO IDE: Board ESP32C6 Dev Module · Flash 16 MB · USB CDC On Boot = **Disabled** · partitions.csv in de
+//   schetsmap (Custom: nvs 20 KB, otadata 8 KB, app0/app1 6 MB, spiffs ~4 MB). Seriële monitor en eerste flash via de
+//   USB-C-poort "UART" (115200 baud); de poort "USB" (IO12/IO13) wordt niet gebruikt. Daarna alles via OTA (/update).
 //
-// PARTITIETABEL: Compileer met "partitions.csv" in de schetsmap (Custom partition scheme):
-//   nvs (20 KB), otadata (8 KB), app0 (6 MB), app1 (6 MB), spiffs (~4 MB)
+// v3.14 (28nov26): oude NVS-sleutel sun_en (zonlichtsensor, weg sinds v3.5) wordt bij de opstart gewist; kop
+//                 ingekort. Geen /json-wijziging.
+// v3.13 (28nov26): netwerklessen (DNS-reserve + regel DNS, setup enkel AP, nood-AP pauzeert bij bezoeker, geen SNTP).
 //
-// v3.13 (28nov26): NETWERKLESSEN (uit VAKANTIEHUIZEN v1.14b-d, FiDel 28/11). (1) Vast IP: DNS = router + 8.8.8.8
-//                 (reserve), na het verbinden en elke minuut nagekeken (leeg -> opnieuw gezet); regel "DNS" bij
-//                 CONTROLLER op /advanced. (2) Setupmodus (nog geen WiFi): enkel AP (geen zoekende client die de radio
-//                 van kanaal laat springen). (3) Nood-AP: zolang er iemand op het AP zit, zoekt de controller niet naar
-//                 de router (geen WiFi.reconnect, autoreconnect uit); daarna weer zoals voorheen. (4) Geen SNTP meer
-//                 (configTzTime crashte op het Ysermonde-bord): de datum/tijd in de kop komt van de browser.
-// v3.12 (28nov26): CONFIG BEWAREN EN TERUGZETTEN (FiDel 28/11, overgenomen uit VAKANTIEHUIZEN v1.16/v1.17).
-//                 (1) GET /config.json: alle sleutels van NVS "room-config" (automatisch overlopen) met label en
-//                 waarde, in de volgorde van /settings; wachtwoorden als ***; blobs (px_cols, fx) als hex; ?dl=1 =
-//                 download <kamer>_config_<datum>.json (datum van de browser, ?d=). (2) POST /config_restore: de
-//                 browser leest het bestand, toont een voorbeeld en stuurt "sleutel<TAB>waarde"-regels; de controller
-//                 schrijft met het type uit CFG_LABELS (bool/int/uchar/ulong/float/tekst/hex-blob) en herstart.
-//                 Niet teruggezet: wachtwoorden, Wi-Fi-naam, DS18B20-adressen/-aantal, sleutels zonder label.
-//                 (3) /settings: blok "Configuratie bewaren" (Bekijken, Downloaden, Terugzetten). Nieuwe NVS-sleutel?
-//                 Eén regel in CFG_LABELS.
-// v3.11 (26nov26): /ADVANCED + STROOKNAAM (FiDel 26/11). (1) Schakelaar van nachtlampjes en manuele pixels toont of
-//                 de lamp echt brandt (t); bij bewegingslampen blijft het "altijd aan" (u). Ook bij verversen. (Was:
-//                 nachtlampje toonde "handmatig omgeschakeld" → leek omgekeerd.) (2) Onder de rij van de strook: modus,
-//                 effect, eigen kleur, snelheid, helderheid, max. stroom + "Toepassen" (/set_fx, geen herstart).
-//                 Aantal pixels en naam blijven in /settings. (3) Snelheid 2–60 s per golf (was 2–20).
-//                 (4) /capabilities: naam van de strook achteraan (index = aantal gewone pixels, zoals in t).
-//                 Geen /json-wijziging.
-// v3.10 (26nov26): LANGE EFFECTSTROOK (beslist door FiDel 26/11). Twee soorten pixels: gewone pixels/Powerpixels
-//                 (max. 20, naam/modus/kleur per pixel) en daarna op dezelfde datalijn één effectstrook van N pixels
-//                 (0–300, geen instellingen per pixel). Effecten: vast, samen ademen, één voor één ademen, looplicht,
-//                 regenboog, kleurwissel. Max. stroom (A, standaard 4): afzwakking op basis van de geschatte stroom
-//                 (60 mA per pixel bij vol wit). >100 pixels: 25 beelden/s (anders 40). Lengte ook live via
-//                 "Toepassen". /json: t en u één teken extra voor de strook (index = aantal gewone pixels).
-//                 Migratie: oude strook "van X tot Y" achteraan → gewone pixels = X, strook = Y−X+1.
-// v3.9 (26nov26): LDR SNELLER. De LDR werd maar één keer per minuut gelezen (trage metingen) → nachtlampjes en
-//                 bewegingslampen reageerden tot een minuut te laat op dag/nacht. Nu: elke 2 s lezen, uitgevlakt;
-//                 "donker" met hysterese (donker onder de drempel, licht pas boven drempel + 5) en een wissel pas na
-//                 10 s stabiel (geen knipperen bij iemand voor de sensor). m en o volgen mee. Geen /json-wijziging.
-//                 (Versienummers vanaf nu gewoon doorlopend: v3.9, v3.10, ...)
-// v3.8b.1 (26nov26): EFFECTSTROOK LIVE + SETTINGS VIA POST. De strookvelden stonden achteraan het grote
-//                 instellingenformulier (GET) en kwamen nooit aan (na opslaan telkens weer −1, FiDel 26/11): de
-//                 adresregel werd met 8 pixels te lang. (1) Effectstrook: eigen formulier met knop "Toepassen" →
-//                 /set_fx, meteen actief en bewaard, geen herstart; bij een ander bereik krijgen de oude strookpixels
-//                 hun eigen modus terug. (2) Groot formulier verstuurt via POST (lengte geen probleem meer, ook niet
-//                 met 17+ pixels); /save_settings aanvaardt GET en POST. Geen /json-wijziging.
-// v3.8b (26nov26): PIXEL-EFFECTEN (beslist door FiDel 26/11: één strook).
-//                 (1) Effectstrook in /settings: pixel X tot Y, naam, modus (manueel / beweging MOV1 / MOV2 /
-//                 nachtlampje, zoals de pixels), effect (vast · samen ademen · één voor één ademen · looplicht),
-//                 kamerkleur of eigen kleur, snelheid (2–20 s per golf), max. helderheid (%). Standaard uit.
-//                 (2) updateEffect(): ±40 beelden/s, enkel voor de strook; aan/uit zacht met de dimtijd. De gewone
-//                 fade-engine slaat de strookpixels over.
-//                 (3) Landingspagina en /advanced: één tegel/rij voor de strook; tik volgens de modus.
-//                 (4) DS18B20 niet-blokkerend in de loop: conversie starten, 750 ms later uitlezen (was delay(750),
-//                 dat de lus en dus elk effect telkens 0,75 s stillegde). Blokkerend enkel nog bij opstart en rescan.
-//                 /json ongewijzigd (t en u bevatten de strookpixels). NVS: één key "fx" (blob).
-// v3.8.1 (26nov26): VORSTBEVEILIGING NA DE OPSTART. Vóór de eerste meting gold "geen geldige temperatuur" en de
-//                 vorstbeveiliging rekende haar kwartier "aan" vanaf millis() = 0 → na elke herstart kort b = 1 (Sheet
-//                 25/11 22:10). Nu: de eerste 3 min na de opstart zonder geldige temperatuur geen verwarming (melding
-//                 "Wacht op eerste meting"); daarna telt de vorstbeveiliging (15 min aan / 45 min uit) vanaf het moment
-//                 dat er geen geldige temperatuur is. Geen /json-wijziging.
-// v3.8a (25nov26): PIXELMODI (beslist door FiDel 25/11).
-//                 (1) Per pixel een modus in /settings: manueel · beweging MOV1 · beweging MOV2 · nachtlampje.
-//                 Standaard (geen NVS): pixel 0 = MOV1, pixel 1 = MOV2 (als MOV2 aan), rest manueel = gedrag van
-//                 voorheen. Beweging: aan bij beweging in het donker, niet in BED-modus; tik = automatisch ↔ altijd
-//                 aan (persistent). Nachtlampje: aan zolang donker (LDR onder de drempel), uit in BED-modus; tik =
-//                 handmatig omschakelen tot de volgende dag/nacht-overgang. Meerdere pixels per PIR mogelijk.
-//                 (2) Eigen kleur per pixel (optioneel); anders de kamerkleur.
-//                 (3) /json u: één teken per pixel (1 = altijd aan / handmatig), was vast 2 tekens; eerste twee
-//                 tekens zelfde betekenis. y/z = een MOV1-/MOV2-pixel brandt. t ongewijzigd.
-//                 (4) /toggle_pixel en /toggle_pixel_mode doen hetzelfde per modus (Portal/RPi blijven werken).
-//                 NVS: px_modes (string), px_ovr (string), px_cols (blob). Oude pixel_mode_0/1 eenmalig overgenomen.
-// v3.8 (25nov26): VERWARMINGSLOGICA ZOALS DE SJALAY.
-//                 (1) Effectief setpoint = dauwpuntbeveiliging aan (en vochtmeting) ? max(setpoint, dauwpunt + marge)
-//                 : setpoint. Nieuwe /json-key ak (1 decimaal), achteraan. c blijft het ingestelde setpoint.
-//                 (2) Echte hysterese: AAN onder effectief − hyst/2, UIT boven effectief + hyst/2 (was: aan onder
-//                 effectief − 0,5, uit erboven, zonder band).
-//                 (3) Thuis + thermostaatcontact: b = thermostaat OF dauwpuntbeveiliging (met dezelfde hysterese).
-//                 (4) Veiligheid: altijd UIT vanaf 30 °C kamertemperatuur; zonder geldige temperatuur vorstbeveiliging (v3.5).
-//                 (5) /settings: dauwpuntbeveiliging aan/uit (dew_en, aan), marge −10…+10 °C (was 0,5…5), hysterese
-//                 0,2…5,0 °C (hyst, 1,0), minimum setpoint 2…25 °C (sp_min, 10) = onderkant van de schuifbalken;
-//                 een lager opgeslagen setpoint wordt mee opgetrokken.
-//                 (6) Landingspagina: "21,3° (→ 18,4°)" met het echte doel (ak), "tegen condensatie" als het dauwpunt
-//                 het doel optrekt. /advanced: effectief setpoint, hysterese, condensbeveiliging.
-// v3.7.1 (25nov26): TERUGVAL SCD41 OOK IN DE PAGINA'S. Landingspagina toonde "–°" als DS18B20 en DHT22 weg waren
-//                 (room regelde wel op de SCD41): nu DS18B20 → DHT22 → SCD41 (al, ≠ 0), zoals /advanced. /advanced:
-//                 bron en melding blijven na de automatische verversing (JS leidt ze af uit f, e, al). Mee aangepast
-//                 in de overkoepelende repo: RPi index.html en Apple Home-bridge (module.js). Geen /json-wijziging.
-// v3.7 (25nov26): TEMPERATUURBEWAKING (zoals de Sjalay).
-//                 (1) Max. 6 DS18B20's (was 4). /json: ah, ai, aj (sensor 2–4) en NIEUW an, ao (sensor 5–6);
-//                 alle vijf altijd aanwezig, null als de sensor ontbreekt of geen geldige meting heeft
-//                 (vroeger weggelaten). Bijnamen en primaire keuze ook voor 5 en 6.
-//                 (2) Per DS18B20 fouten op rij en totaal (CRC of buiten bereik). 3 op rij → meteen "ontbreekt"
-//                 (naast de 3-min-regel van v3.5); eerste goede meting → terug. 85,0 °C (opstartwaarde) genegeerd.
-//                 (3) DHT22: laatste geldige meting blijft max. 5 min geldig (één mislukte lezing gaf vroeger
-//                 meteen vocht 0); fouten op rij en leeftijd in Diagnose. Vocht (h) en dauwpunt (i) vallen terug
-//                 op de SCD41 als de DHT22 weg is; bron van het vocht op /advanced.
-//                 (4) /advanced: tabel "Alle temperatuursensoren" (DS18B20's, DHT22, SCD41 met status).
-// v3.6.3 (25nov26): CO2-REFERENTIE SCD41 INSTELBAAR. Nieuwe instelling "CO2 buitenlucht" (NVS scd_ref, 380–500 ppm,
-//                 standaard 420; fabriekswaarde ASC was 400 → nachtwaarden room80 395–410 ppm). Wordt bij elke start
-//                 van de SCD41 als ASC-streefwaarde gezet (niet persistent in de sensor: geen slijtage) en gebruikt door
-//                 "Kalibreren in buitenlucht" (FRC, was vast 425). Diagnose toont de referentie. Geen /json-wijziging.
-// v3.6.2 (25nov26): PAGINATITELS MET DE KAMERNAAM (browser-tab): landingspagina "<kamer>" (was "Zarlar"),
-//                 OTA "<kamer> - OTA" (was "OTA"), status "<kamer> - Status" (was zonder streepje).
-//                 Settings was al "<kamer> - Settings". Kamernaam veilig ge-escaped. Geen andere wijzigingen.
-// v3.6.1 (25nov26): OTA-VOORTGANGSPAGINA (overgenomen uit Vakantiehuizen v1.13, handleOtaPage()).
-//                 (1) Nieuwe route GET /ver → platte tekst "versie|uptime_s" (bv. "v3.6.1|12"). /json ongewijzigd.
-//                 (2) /update: upload via JavaScript (XMLHttpRequest + FormData, veldnaam "update") naar de
-//                 bestaande POST /update, met voortgangsbalk (% en KB) en meldingsregel; "Nu actief: ROOM vX".
-//                 (3) Na "Update succesvol" (of een verbroken verbinding) vraagt de pagina elke 2 s /ver op:
-//                 lage uptime → "Terug online: ROOM vX (na N s)" (+ waarschuwing bij dezelfde versie) en na 3 s
-//                 naar /advanced; na 30 s nog de oude uptime → "herstartte niet"; na 180 s → geen antwoord.
-//                 POST-handler (v3.5.1) en uploaden met curl ongewijzigd.
-// v3.6 (22nov26): WIFI ROBUUSTER + mDNS TERUG.
-//                 (1) Geen modem-slaap (WiFi.setSleep(false)); WiFi-hostnaam = mDNS-naam (herkenbaar in de router).
-//                 (2) Zelf blijven herverbinden: zolang de verbinding weg is, elke 30 s WiFi.reconnect() (was één
-//                 poging bij het wegvallen). Na 15 min zonder WiFi (en niemand op het nood-AP) → herstart; reden
-//                 "WiFi weg > 15 min" in de herstartgeschiedenis.
-//                 (3) AP-setupmodus (geen metingen, geen verwarming) enkel nog als er geen WiFi ingesteld is (SSID
-//                 "netwerknaam" of leeg). Is er wel een SSID maar geen router (bv. na een stroompanne start de
-//                 ESP32 sneller dan de router): NOOD-AP "ROOM-<naam>" op 192.168.4.1, maar de controller blijft de
-//                 router proberen en sluit het nood-AP zodra de verbinding er is. Sensoren, verwarming en
-//                 vorstbeveiliging blijven werken. Voorheen bleef hij dan voor altijd in AP-mode zonder verwarming.
-//                 (4) mDNS terug: <kamernaam>.local (kleine letters, a-z/0-9/-, bv. "Eetplaats" → eetplaats.local), na
-//                 elke (her)verbinding opnieuw gestart.
-//                 (5) Diagnose: WiFi verbonden sinds, aantal keer weggevallen + laatste reden, mDNS-naam.
-//                 Geen /json-wijzigingen.
-// v3.5.3 (22nov26): LDR OMGEKEERD (beslist door FiDel 22/11, zoals de Sjalay).
-//                 (1) /json m = licht: 100 = licht, 0 = donker (was 100 = donker). Ook op /advanced en serieel.
-//                 (2) "LDR dark threshold": donker = ONDER deze waarde (was boven). De bewaarde drempel wordt
-//                 bij de eerste opstart eenmalig omgerekend (nieuw = 100 − oud, NVS-vlag ldr_inv), zodat de
-//                 bewegingslampen op hetzelfde lichtniveau aangaan als voorheen.
-//                 (3) Nacht (o) volgt die drempel (was vast 50).
-//                 Mee aangepast in de overkoepelende repo: Dashboard-Matrix v6.5 (kolom 12) en RPi matrix.html.
-//                 Google Sheet: kolom N "Licht LDR" draait om vanaf de flash van v3.5.3.
-// v3.5.2 (22nov26): OPRUIMEN + GENERIC ADC (beslist door FiDel 22/11).
-//                 (1) Stofsensor (Sharp) volledig weg: code, instelling, /json-key l. IO12 en IO7 zijn nu
-//                 gewone ingangen zonder pull-up (IO12 werd vroeger als uitgang gestuurd).
-//                 (2) Zonlicht weg: /json-key n (was altijd 0 — de zon komt van S-OUTSIDE).
-//                 (3) Lichtstraal ("beam") vervangen door GENERIC ADC op GP3 (IO2): spanning in volt,
-//                 /json-key ar (2 decimalen) of null als hij uit staat. Instellingen: aan/uit, bijnaam
-//                 (getoond op /advanced en de landingspagina) en factor voor een spanningsdeler
-//                 (standaard 1,00). Meetbereik op de pin zelf 0…±3,1 V. Keys aa/ab en "Beam threshold" weg.
-//                 GAS v1.6 logt l, n, aa, ab al niet meer; ar komt in kolom AP "GP3 (V)".
-//                 (4) Oude NVS-keys dust_en, beam_en, beam_thresh worden bij de opstart eenmalig gewist.
-//                 (5) Herstartgeschiedenis: bij een geplande herstart (OTA, /reboot, instellingen opslaan,
-//                 factory reset) staat weer de echte oorzaak, niet de /json-opvraging van het Dashboard
-//                 die in de 3 s wachttijd binnenkwam.
-// v3.5.1 (22nov26): VEILIGE OTA (les uit Sjalay v1.10, en onze eigen Diagnose #29 van 20/11).
-//                 (1) Bij de start van een upload eerst een vorige, afgebroken upload opruimen (Update.abort()).
-//                 Voorheen bleef Update dan "bezig" en faalde elke volgende upload tot een /reboot.
-//                 (2) Update.begin() wordt gecontroleerd; lukt dat niet, dan wordt er niets geschreven.
-//                 (3) "Update succesvol" alleen als Update.end(true) echt gelukt is (vlag ota_done). Voorheen
-//                 meldde een afgebroken upload "succes" (geen fout gezien) en herstartte in de oude firmware.
-//                 (4) "Update mislukt!" toont de reden (eerste fout: start/schrijven/afronden/onvolledig).
-//                 (5) Herstart 3 s na het antwoord vanuit loop() i.p.v. delay() in de webserver-taak, zodat het
-//                 antwoord ook via een trage verbinding (4G/Tailscale) aankomt. Idem voor /reboot,
-//                 'Instellingen opslaan' en /factory_reset.
-//                 (6) Diagnose: aantal mislukte uploads sinds de opstart + laatste reden.
-//                 Geen /json-wijzigingen.
-// v3.5 (20nov26): TEMPERATUURVEILIGHEID (beslist door FiDel 20/11, melding uit het Sjalay-gesprek).
-//                 (1) Grens geldige temperatuur −10…40 °C (was 5…40, vaste waarden in de code): onder 5 °C
-//                 werden beide sensoren "defect", room_temp werd 0,0 en de verwarming ging eindeloos aan.
-//                 Eén paar constanten SENSOR_TEMP_MIN/MAX voor regeling én weergave.
-//                 (2) Terugval DS18B20 → DHT22 → SCD41-temperatuur (al), met melding en bron.
-//                 (3) Geen geldige temperatuur → VORSTBEVEILIGING: verwarming 15 min per uur aan (b), rode
-//                 melding. Thuis + thermostaatcontact volgt zoals voorheen de thermostaat aan de muur.
-//                 (4) /json: e (DHT22) en f (DS18B20) = null bij een ongeldige meting (was 0,0); ook de extra
-//                 DS18B20's (ah–aj). Dashboard, RPi-roompagina, Matter-bridge en GAS v1.6 lezen null als
-//                 "geen waarde". JS op /advanced en de landingspagina vangen null op.
-//                 (5) DS18B20 zonder geldige meting gedurende 3 min = ongeldig (NaN). Voorheen bleef bij een
-//                 losgetrokken sensor de laatste waarde eeuwig staan (CRC-fout → "vorige waarde bewaren").
-//                 Ook ds_count = 0 → ongeldig (was 0,0 °C, binnen het nieuwe bereik zou dat "geldig" zijn).
-//                 (6) Dauwpuntalarm (j) vergelijkt met de kamertemperatuur in plaats van enkel de DS18B20.
-// v3.4.5 (11nov26): NVS OPRUIMEN. NVS (20 KB) zat praktisch vol (496/630 vakjes; NVS houdt altijd één pagina
-//                 van 126 vrij) → de herstartgeschiedenis (en mogelijk instellingen) konden niet meer bewaard
-//                 worden. Vermoedelijke oorzaak: oude Matter-gegevens van vóór v3.0. Diagnose toont nu per
-//                 naamruimte hoeveel vakjes ze inneemt en welke "niet van deze sketch" zijn. Knop "Ongebruikte
-//                 NVS-gegevens wissen" (met bevestiging) wist alles behalve room-config (instellingen), crash-log
-//                 (diagnose), nvs.* (WiFi), phy en misc; uitgevoerd in loop(), daarna herstart.
-// v3.4.4 (11nov26): HERSTARTS DOOR DE DHT22 OPGELOST + NVS IN DIAGNOSE.
-//                 (1) Herstart 10/11 = "Watchdog (interrupt)" tijdens "DHT22 lezen" (ook v3.2 en de Sjalay).
-//                 Oorzaak: de Adafruit-bibliotheek zet de interrupts uit en wacht dan op 80 flanken met elk een
-//                 time-out van 160 000 lussen, zonder te stoppen bij een fout. Hapert de sensor, dan staan de
-//                 interrupts seconden uit; de C6 heeft maar één kern → interrupt-watchdog (300 ms) → herstart.
-//                 Nu een eigen uitlezing (dhtRead22): tijd via de klokteller van de processor, max. 100 µs per
-//                 flank, stoppen bij de eerste fout → interrupts hooguit ±5 ms uit. Bibliotheek DHT niet meer
-//                 nodig. Mislukte meting = NaN, zoals voorheen; /json en Sheet ongewijzigd.
-//                 Diagnose: "DHT22" met aantal mislukte metingen sinds de opstart.
-//                 (2) "Vorige herstarts" bleef op #19 staan: het bewaren in NVS mislukte. Diagnose toont nu de
-//                 NVS-bezetting (vakjes gebruikt/vrij) en een melding als het bewaren van de geschiedenis mislukt.
-// v3.4.3 (9nov26): VENTILATIE OP CO2 INSTELBAAR. Was vast 400–800 ppm → 0–100 % (te hevig: 876 ppm gaf al 100 %).
-//                 /settings, rij "Ventilatie (CO2)": "CO2 voor 0 %" (NVS co2_lo, standaard 600 ppm) en "CO2 voor
-//                 100 %" (NVS co2_hi, standaard 1200 ppm), rechtlijnig daartussen. Bovenwaarde minstens 100 ppm boven
-//                 de onderwaarde (gecontroleerd in de browser en bij het opslaan). Zonder geldige CO2-meting geldt
-//                 de schuifbalk, zoals voorheen. /json ongewijzigd (g = ventilatie %).
-// v3.4.2 (9nov26): I2C OP IO13 WERKT. Oorzaak "SCD41 ontbreekt" (en vroeger de "defecte" TSL2561): IO12 en IO13
-//                 zijn op de ESP32-C6 de datalijnen D-/D+ van de ingebouwde USB (USB-serieel/JTAG). Die
-//                 hield IO13 vast, zodat I2C er niet op kon. Het shield blijft zoals het is (SDA IO13, SCL IO11):
-//                 (1) compileren met USB CDC On Boot = Disabled → Serial = UART0 = USB-C-poort "UART";
-//                 (2) bij het opstarten de USB-functie van IO12/IO13 uitschakelen (pad + pull-ups), zodat het
-//                 gewone pinnen zijn (IO13 = SDA, IO12 = stof-LED, later GP1). Compileren met CDC aan geeft
-//                 nu een foutmelding. Voeding, flashen en seriële monitor via de poort "UART".
-// v3.4.1 (9nov26): DIAGNOSE SCD41. Als de SCD41 niet antwoordt, toont /settings → Diagnose nu (1) bij welke
-//                 stap het misliep, met de foutmelding van de Sensirion-bibliotheek, en (2) een I2C-scan:
-//                 welke adressen op IO13/IO11 antwoorden (0x62 = SCD41). Zo is zonder seriële kabel te zien of
-//                 het aan de sensor, de draden of de code ligt. Verder niets gewijzigd, /json ongewijzigd.
-// v3.4 (9nov26): SCD41 (CO2 + temperatuur + vocht via I2C), naar voren gehaald in het verbeterplan.
-//                 (1) Bibliotheek "Sensirion I2C SCD4x" (v1.1.0, + "Sensirion Core"). I2C op IO13 (SDA) /
-//                 IO11 (SCL), 100 kHz, adres 0x62 — alleen gestart als de SCD41 aan staat in /settings.
-//                 (2) Niet-blokkerend: de sensor meet zelf elke 5 s (periodieke meting); de loop kijkt om de
-//                 5 s of er een nieuwe waarde klaarstaat en leest die in enkele ms. 3 fouten op rij of 60 s
-//                 zonder geldige meting → "ontbreekt" (waarden 0); elke 60 s een nieuwe poging.
-//                 (3) CO2 via PWM weg: pulseIn(), readCO2() en CO2_PWM (IO18) verdwenen; IO18 is vrij (GP4, v3.9).
-//                 (4) /json: k = CO2 (ppm, stuurt de ventilatie zoals voorheen, 400–800 ppm → 0–100 %).
-//                 NIEUW achteraan: al = SCD41-temperatuur (°C, 1 decimaal), am = SCD41-vocht (%). 0 = geen meting.
-//                 Alle bestaande keys ongewijzigd. De DHT22 blijft de bron voor vocht en dauwpunt.
-//                 (5) /advanced: extra rijen "SCD41 temp" en "SCD41 vocht". /settings: "SCD41 (CO2)" vervangt
-//                 "CO2" (zelfde NVS-sleutel co2_en), ASC aan/uit (scd_asc, standaard aan), temperatuuroffset
-//                 (scd_toff, standaard 4,0 °C), knop "Kalibreren in buitenlucht" (FRC 425 ppm, pas na 3 min
-//                 meten; uitgevoerd in de loop, niet in de webtaak). Diagnose: SCD41-toestand, serienummer,
-//                 leesfouten, laatste kalibratie. (6) Geen sensormetingen in AP-mode (en dan ook geen verwarmingsvraag).
-// v3.3 (7nov26): STABILITEIT. (1) TSL2561 volledig weg: bibliotheek, I2C-start (Wire), instelling
-//                 "Zonlicht" (NVS sun_en), UI-rij en loop-uitlezing. De sensor hoort niet meer op een room
-//                 (ROOM-standaard v1.1); /json-key n blijft bestaan met waarde 0. Aanleiding: 4 herstarts
-//                 door de interrupt-watchdog in de 48 u-test van v3.2, met een defecte TSL2561 op het testbord.
-//                 (2) "LAATSTE STAP": de sketch noteert wat hij aan het doen is (loop: WiFi, pixels, DHT22,
-//                 DS18B20, NVS…; web: laatste pagina/opdracht) in RTC-geheugen dat een herstart overleeft
-//                 (niet een stroomonderbreking). Bij de volgende opstart wordt dat met de reden en de uptime
-//                 vóór de herstart bewaard in NVS ("crash-log": h1–h3) en getoond in /settings → Diagnose
-//                 ("Vorige herstarts"). Zo is de oorzaak van een watchdog of crash via de browser te zien,
-//                 zonder seriële kabel. "Wissen" wist nu ook die lijst. /json en bediening ongewijzigd.
-// v3.2 (5nov26): VERSIE EN DIAGNOSE ZICHTBAAR. Eén #define ROOM_VERSION, getoond onderaan de
-//                 landingspagina, in de kop van /advanced, /update en /settings en bij het opstarten.
-//                 /settings: blok "Diagnose" met versie, uptime, reden laatste herstart
-//                 (esp_reset_reason: stroom, software/OTA, crash, watchdog, spanningsdip),
-//                 aantal opstarts (NVS "crash-log"/"boots"), geheugen (vrij %, grootste blok,
-//                 laagste ooit) en WiFi-signaal. De vroegere "Crashteller" heet nu "Lage-heap meldingen"
-//                 (dat is wat hij telt: grootste blok < 25 KB). Geen nieuwe /json-keys, geen andere bediening.
-// v3.1 (3nov26): LANDINGSPAGINA (zoals de Sjalay). "/" = eenvoudige pagina voor iedereen
-//                 (landing.h): temperatuur + setpoint-schuifbalk, een tegel per lamp (pixelnamen;
-//                 MOV-pixels wisselen tussen automatisch en altijd aan), kleur, bed-modus,
-//                 thuis/weg, ⚙ naar de technische pagina. De vroegere statuspagina staat nu op
-//                 /advanced. Menu op elke pagina: 🏠 (landingspagina) + Status (/advanced).
-//                 BESTANDEN: ESP32_C6_ROOM.ino + landing.h, samen in de map ESP32_C6_ROOM.
-//                 /json, endpoints en NVS ongewijzigd.
-// v3.0 (3nov26): ZONDER MATTER (Master §7.9 / §16, Portal Plan F6). Weg: Matter-includes, de 8
-//                 endpoints (thermostaat, vocht, MOV1, MOV2, kleurlicht, SW1-SW3) + callbacks,
-//                 update_matter_sensors() + 30 s-update in loop(), matterNuclearReset() + vlag,
-//                 /matter en /matter_reset + menulinks, pairing-meldingen in setup(), regel
-//                 "Matter gepaard" in serial-status. Apple Home: toestel "Eetplaats" via de
-//                 RPi-bridge (server.js v2.9 + matterbridge-zarlar). Verder niets gewijzigd
-//                 (JSON-keys, endpoints, NVS identiek). Header: partitions.csv.
-// v2.24 (8mei26): Heap-optimalisatie alternatief — shared CSS helper functie (~3-5 KB winst)
-//                 Serial version string verwijderd (verwarrend bij troubleshoot)
-// v2.23 (8mei26): PROGMEM experiment — werkte niet (FPSTR kopieert alsnog naar heap)
-// v2.22 (1mei26): /capabilities endpoint voor Portal verlichting UI (pixel nicknames JSON)
-// v2.21 (13apr26): KISS — heating_mode/vent_mode verwijderd, Matter thermostat mode=home_mode
-// v2.20 (13apr26): Crash-stabiliteit — NVS crashlog fix, Matter interval 30s, CO2 timeout 50ms
-//
-// Hardware: ESP32-C6 32-pin clone — 192.168.0.80 (Eetplaats referentie)
-// Arduino IDE: Board=ESP32C6 Dev Module, Flash=16MB, USB CDC On Boot=Enabled
+// Alle versies: docs/VERSIEGESCHIEDENIS.md · techniek en /json: docs/TECHNIEK.md
 
 
 // v2.9 FIX: Verplicht voor ESP32-C6 (RISC-V) in Arduino IDE — zonder dit werkt Serial niet correct
@@ -381,7 +128,7 @@ void releaseUsbPins() {
   usb_serial_jtag_ll_phy_enable_pad(false);
 }
 
-#define ROOM_VERSION "v3.13"  // v3.2: enige plaats met het versienummer
+#define ROOM_VERSION "v3.14"  // v3.2: enige plaats met het versienummer
 
 // v3.2: reden van de laatste herstart, leesbaar
 esp_reset_reason_t boot_reason = ESP_RST_UNKNOWN;
@@ -1931,8 +1678,8 @@ void setup() {
   { String tmp = preferences.getString(NVS_ADC_NAME, "");
     strlcpy(adc_name, tmp.c_str(), sizeof(adc_name)); }
   adc_factor       = constrain(preferences.getFloat(NVS_ADC_FACTOR, 1.0f), 0.01f, 100.0f);
-  // v3.5.2: oude keys van stof en lichtstraal eenmalig wissen
-  { const char* oud[] = { "dust_en", "beam_en", "beam_thresh" };
+  // v3.5.2: oude keys van stof en lichtstraal eenmalig wissen; v3.14: ook zonlicht (sun_en)
+  { const char* oud[] = { "dust_en", "beam_en", "beam_thresh", "sun_en" };
     for (const char* k : oud) if (preferences.isKey(k)) { preferences.remove(k); Serial.printf("[NVS] Oude key %s gewist\n", k); } }
   serial_verbose   = preferences.getBool(NVS_SERIAL_VERBOSE, true);
   serial_interval  = constrain(preferences.getInt(NVS_SERIAL_INTERVAL, 15), 5, 30);
