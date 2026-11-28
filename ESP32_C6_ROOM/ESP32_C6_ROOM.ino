@@ -1,4 +1,4 @@
-// ESP32-C6 ROOM v3.12 — 28 nov 2026 — zonder Matter
+// ESP32-C6 ROOM v3.13 — 28 nov 2026 — zonder Matter
 // Zarlar thuisautomatisering — Room controller (Apple Home via de RPi-bridge, niet meer via Matter op de ESP32)
 // Filip Delannoy — Zarlardinge (BE)
 //
@@ -8,6 +8,12 @@
 // PARTITIETABEL: Compileer met "partitions.csv" in de schetsmap (Custom partition scheme):
 //   nvs (20 KB), otadata (8 KB), app0 (6 MB), app1 (6 MB), spiffs (~4 MB)
 //
+// v3.13 (28nov26): NETWERKLESSEN (uit VAKANTIEHUIZEN v1.14b-d, FiDel 28/11). (1) Vast IP: DNS = router + 8.8.8.8
+//                 (reserve), na het verbinden en elke minuut nagekeken (leeg -> opnieuw gezet); regel "DNS" bij
+//                 CONTROLLER op /advanced. (2) Setupmodus (nog geen WiFi): enkel AP (geen zoekende client die de radio
+//                 van kanaal laat springen). (3) Nood-AP: zolang er iemand op het AP zit, zoekt de controller niet naar
+//                 de router (geen WiFi.reconnect, autoreconnect uit); daarna weer zoals voorheen. (4) Geen SNTP meer
+//                 (configTzTime crashte op het Ysermonde-bord): de datum/tijd in de kop komt van de browser.
 // v3.12 (28nov26): CONFIG BEWAREN EN TERUGZETTEN (FiDel 28/11, overgenomen uit VAKANTIEHUIZEN v1.16/v1.17).
 //                 (1) GET /config.json: alle sleutels van NVS "room-config" (automatisch overlopen) met label en
 //                 waarde, in de volgorde van /settings; wachtwoorden als ***; blobs (px_cols, fx) als hex; ?dl=1 =
@@ -375,7 +381,7 @@ void releaseUsbPins() {
   usb_serial_jtag_ll_phy_enable_pad(false);
 }
 
-#define ROOM_VERSION "v3.12"  // v3.2: enige plaats met het versienummer
+#define ROOM_VERSION "v3.13"  // v3.2: enige plaats met het versienummer
 
 // v3.2: reden van de laatste herstart, leesbaar
 esp_reset_reason_t boot_reason = ESP_RST_UNKNOWN;
@@ -673,6 +679,9 @@ const byte DNS_PORT = 53;
 // v3.6: WiFi-bewaking en mDNS
 bool wifi_configured = false;               // er is een echte SSID ingesteld
 bool ap_rescue = false;                     // nood-AP actief (SSID ingesteld, router onbereikbaar)
+bool rescue_paused = false;                 // v3.13: nood-AP met bezoeker -> niet naar de router zoeken
+bool static_ip_used = false;                // v3.13: vast IP ingesteld (DNS dan zelf zetten)
+IPAddress static_gw;                        // v3.13: router = eerste DNS bij een vast IP
 volatile uint32_t wifi_drops = 0;           // verbinding weggevallen sinds de opstart
 volatile uint8_t  wifi_last_reason = 0;     // laatste reden (wifi_err_reason_t)
 volatile bool     wifi_got_ip = false;      // vlag: (opnieuw) een IP gekregen → mDNS herstarten in loop()
@@ -1525,26 +1534,22 @@ const char* getJSON() {
 
 
 
-// v2.10: const char* met static buf — geen heap-alloc bij elke aanroep
-const char* getFormattedDateTime() {
-  static char buf[32];
-  time_t now;
-  time(&now);
-  if (now < 1700000000) {
-    return "tijd nog niet gesynchroniseerd";
+
+
+
+
+
+
+
+
+// v3.13: bij een vast IP de DNS nakijken; leeg (0.0.0.0) -> opnieuw zetten (router + 8.8.8.8)
+void checkStaticDns() {
+  if (!static_ip_used || WiFi.status() != WL_CONNECTED) return;
+  if (WiFi.dnsIP(0) == IPAddress(0, 0, 0, 0)) {
+    WiFi.setDNS(static_gw, IPAddress(8, 8, 8, 8));
+    Serial.printf("[DNS] was leeg -> opnieuw gezet: %s + %s\n", WiFi.dnsIP(0).toString().c_str(), WiFi.dnsIP(1).toString().c_str());
   }
-  struct tm tm;
-  localtime_r(&now, &tm);
-  strftime(buf, sizeof(buf), "%d-%m-%Y %H:%M:%S", &tm);
-  return buf;
 }
-
-
-
-
-
-
-
 
 // ============== v3.12: CONFIG BEWAREN EN TERUGZETTEN ==============
 void cfgPrintJsonStr(AsyncResponseStream *p, const char *v) {
@@ -2107,8 +2112,10 @@ void setup() {
     gateway = local_ip;
     gateway[3] = 1;
 
-    WiFi.config(local_ip, gateway, subnet, gateway);  // DNS = gateway
-    Serial.printf("Static IP ingesteld: %s (gateway %s)\n", local_ip.toString().c_str(), gateway.toString().c_str());
+    WiFi.config(local_ip, gateway, subnet, gateway, IPAddress(8, 8, 8, 8));  // v3.13: DNS = router + 8.8.8.8 (reserve)
+    static_ip_used = true;
+    static_gw = gateway;
+    Serial.printf("Static IP ingesteld: %s (gateway %s, DNS %s + 8.8.8.8)\n", local_ip.toString().c_str(), gateway.toString().c_str(), gateway.toString().c_str());
   } else {
     Serial.println("Geen geldig static IP in NVS → DHCP gebruiken");
   }
@@ -2141,7 +2148,10 @@ void setup() {
     if (wifi_configured) Serial.println("\nRouter niet bereikbaar → nood-AP; blijft de router proberen...");
     else Serial.println("\nGeen WiFi ingesteld → Access Point voor configuratie...");
     
-    WiFi.mode(WIFI_AP_STA);
+    // v3.13: setupmodus = enkel AP (een zoekende client laat de radio van kanaal springen en het AP wegvallen);
+    // nood-AP = AP + client, want de controller moet de router blijven zoeken.
+    if (wifi_configured) WiFi.mode(WIFI_AP_STA);
+    else { WiFi.disconnect(true); delay(100); WiFi.mode(WIFI_AP); }
     
     char ap_ssid[48];
     snprintf(ap_ssid, sizeof(ap_ssid), "ROOM-%s", room_id);
@@ -2176,15 +2186,7 @@ void setup() {
   }
 
 
-  // ===== TIJDINITIALISATIE (ESP32 native SNTP) =====
-  setenv("TZ", "CET-1CEST,M3.5.0/02,M10.5.0/03", 1);
-  tzset();
-
-  configTzTime(
-  "CET-1CEST,M3.5.0/02,M10.5.0/03",
-  "pool.ntp.org",
-  "time.nist.gov"
-  );
+  // v3.13: geen SNTP meer (configTzTime crashte op het Ysermonde-bord; de klok in de kop komt van de browser)
 
 
 
@@ -2302,8 +2304,7 @@ void setup() {
     p->print(room_id);
     p->print(F("<span style=\"font-size:12px;font-weight:normal;opacity:.75\"> &middot; ROOM " ROOM_VERSION "</span></div><div class=\"header-right\">"));
     p->print(uptime_sec);
-    p->print(F(" s &nbsp;&nbsp; "));
-    p->print(getFormattedDateTime());
+    p->print(F(" s"));   // v3.13: datum/tijd vult de browser in (updateClock)
     p->print(F("</div></div>"
       "<div class=\"container\">"
       "<div class=\"sidebar\" style=\"flex-wrap:wrap\">"
@@ -2530,8 +2531,12 @@ void setup() {
     p->print(F("</td><td class=\"control\"></td></tr>"
       "<tr><td class=\"label\">WiFi kwaliteit</td><td class=\"value\">"));
     p->printf("%d %%", constrain(2 * (WiFi.RSSI() + 100), 0, 100));
-    p->print(F("</td><td class=\"control\"></td></tr>"
-      "<tr><td class=\"label\">Free heap</td><td class=\"value\" id=\"heap-pct\">"));
+    p->print(F("</td><td class=\"control\"></td></tr>"));
+    if (WiFi.status() == WL_CONNECTED) {   // v3.13: DNS-servers die de controller nu echt gebruikt
+      p->printf("<tr><td class=\"label\">DNS</td><td class=\"value\">%s &middot; %s</td><td class=\"control\" style=\"font-size:12px;\">%s</td></tr>",
+                WiFi.dnsIP(0).toString().c_str(), WiFi.dnsIP(1).toString().c_str(), static_ip_used ? "vast IP" : "DHCP");
+    }
+    p->print(F("<tr><td class=\"label\">Free heap</td><td class=\"value\" id=\"heap-pct\">"));
     p->printf("%d %%", (ESP.getFreeHeap() * 100) / ESP.getHeapSize());
     {
       uint32_t lb = ESP.getMaxAllocHeap();
@@ -3639,14 +3644,30 @@ void loop() {
         WiFi.setSleep(false);
         ap_rescue = false;
       }
-      if (wifi_got_ip) { wifi_got_ip = false; startMdns(); }
+      if (wifi_got_ip) { wifi_got_ip = false; startMdns(); checkStaticDns(); }
+      { static unsigned long last_dns_check = 0;   // v3.13
+        if (millis() - last_dns_check > 60000UL) { last_dns_check = millis(); checkStaticDns(); } }
     } else {
       if (!wifi_lost_since) {
         wifi_lost_since = millis();
         wifi_last_try = millis();
         Serial.println("[WiFi] Verbinding verloren — blijft proberen");
       }
-      if (millis() - wifi_last_try >= WIFI_RETRY_MS) {
+      // v3.13: zit er iemand op het nood-AP (bv. instellingen invullen), dan niet naar de router zoeken
+      bool visitor = ap_rescue && WiFi.softAPgetStationNum() > 0;
+      if (visitor && !rescue_paused) {
+        rescue_paused = true;
+        WiFi.setAutoReconnect(false);
+        WiFi.disconnect(false);
+        Serial.println("[WiFi] Bezoeker op het nood-AP -> zoeken naar de router gepauzeerd");
+      } else if (!visitor && rescue_paused) {
+        rescue_paused = false;
+        WiFi.setAutoReconnect(true);
+        WiFi.begin(wifi_ssid, wifi_pass);
+        wifi_last_try = millis();
+        Serial.println("[WiFi] Nood-AP leeg -> router opnieuw zoeken");
+      }
+      if (!rescue_paused && millis() - wifi_last_try >= WIFI_RETRY_MS) {
         wifi_last_try = millis();
         Serial.printf("[WiFi] Opnieuw verbinden (al %lu s weg)\n", (millis() - wifi_lost_since) / 1000);
         WiFi.reconnect();

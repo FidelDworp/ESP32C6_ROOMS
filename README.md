@@ -7,11 +7,12 @@ Room-controllers van het Zarlar-thuisautomatiseringssysteem (Zarlardinge): een E
 - **Nieuw gesprek met Claude:** [`docs/ROOMS_OVERDRACHT.md`](docs/ROOMS_OVERDRACHT.md).
 - **Systeembreed:** [Master-overnamedocument](https://github.com/FidelDworp/Zarlardinge-Home-Automation/blob/main/docs/Zarlar_Master_Overnamedocument.md) §7 (ROOM).
 
-## Status (25 november 2026)
+## Status (28 november 2026)
 
 | | |
 |---|---|
-| **Sketch** | **v3.11** — map `ESP32_C6_ROOM/`, klaar om te uploaden: `bin/ESP32_C6_ROOM_v3.11.ino.bin` |
+| **Sketch** | **v3.13** — map `ESP32_C6_ROOM/`, klaar om te uploaden: `bin/ESP32_C6_ROOM_v3.12.ino.bin`, daarna `v3.13` (na elkaar testen); v3.11 = terugval. Nieuw bord: `bin/ESP32_C6_ROOM_v3.13_VOLLEDIG.bin` |
+| **Controller vervangen** | Stappenplan voor Maarten: [`docs/CONTROLLER_VERVANGEN.md`](docs/CONTROLLER_VERVANGEN.md) (firmware via de browser, configbestand terugzetten) |
 | **Draait op** | room80: `192.168.0.80` · `http://eetplaats.local/` — testbord met alle sensoren, rij R-EETPL op de Dashboard-matrix |
 | **Volgende room** | B&B (`.75`, R-BandB), in montage |
 | **Apple Home** | Via de RPi-bridge (`matterbridge-zarlar`), toestel "Eetplaats". Geen Matter op de ESP32 |
@@ -53,6 +54,10 @@ curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP
 ls -l ~/Downloads/room.bin
 curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 ```
+
+**Nieuw bord zonder Arduino IDE:** `bin/…_VOLLEDIG.bin` (bootloader + partitietabel + firmware) op adres `0x0` via https://espressif.github.io/esptool-js/ in Chrome/Edge — zie [`docs/CONTROLLER_VERVANGEN.md`](docs/CONTROLLER_VERVANGEN.md).
+
+**Config bewaren (v3.12):** `/settings` → "Configuratie bewaren" → **Downloaden** (`<kamer>_config_<datum>.json`, wachtwoorden als `***`) en in `bin/` zetten; **Terugzetten** op een nieuwe controller. Na elke wijziging in `/settings` opnieuw downloaden. Nieuwe NVS-sleutel in de sketch: één regel in `CFG_LABELS`.
 
 **Nieuwe room of overstap van een oude sketch:** `/settings` → Diagnose → eenmaal "Ongebruikte NVS-gegevens wissen".
 
@@ -96,7 +101,8 @@ Versienummers lopen vanaf v3.9 gewoon door (v3.10, v3.11, …).
 | 2 | **v3.10** | **Lange effectstrook:** twee soorten pixels: **gewone pixels/Powerpixels (max. 20)**, met naam, modus en kleur, en daarna op dezelfde datalijn **één effectstrook van N pixels (0–300)**, zonder instellingen per pixel. Effecten: vast, samen ademen, één voor één ademen, looplicht, **regenboog**, **kleurwissel**; één kleur voor de strook, snelheid, helderheid, **max. stroom (A, standaard 4)** met automatische afzwakking; ±25 beelden/s bij lange stroken. `/json`: `t` en `u` krijgen één teken extra voor de strook (akkoord 26/11). room80 omgezet naar 5 gewone pixels + strook van 3 — ✅ geflasht 26/11 | B&B, BADK |
 | 3 | **v3.11** | **/advanced + strooknaam:** schakelaar van nachtlampjes en manuele pixels toont of de lamp echt brandt (was omgekeerd); strookinstellingen live onder de strookrij (modus, effect, kleur, snelheid, helderheid, max. stroom); snelheid tot 60 s; `/capabilities` geeft de strooknaam achteraan → RPi-tab Lichten toont de echte namen — 🔨 gebouwd 26/11 | alle rooms |
 | 4 | → | **B&B gaat live** (5 Powerpixels + strook van 12 treden; opstarten volgens `aansluitingen.md` §2.4) | B&B |
-| 4b | na de B&B | **Config-export `/config.json`** (idee Filip 28/11, zelfde plan als VAKANTIEHUIZEN v1.16): alle NVS-instellingen van `room-config` automatisch overlopen met `nvs_entry_find` en als JSON-download geven (`<kamer>_config_<datum>.json`), met label per sleutel in de volgorde van `/settings` (kleine labeltabel); geheimen (Wi-Fi-wachtwoord e.d.) als `"***"`; achter login/admin; knop "Config downloaden" op `/settings`. Enkel exporteren (terugzetten later). Doel: een defecte controller snel en juist vervangen. ±60 regels, geen extra RAM. Bewaren in de repo (map `config/`) | alle rooms |
+| 4b | ✅ **v3.12** | **Config-export `/config.json`** (idee Filip 28/11, zelfde plan als VAKANTIEHUIZEN v1.16): alle NVS-instellingen van `room-config` automatisch overlopen met `nvs_entry_find` en als JSON-download geven (`<kamer>_config_<datum>.json`), met label per sleutel in de volgorde van `/settings` (kleine labeltabel); geheimen (Wi-Fi-wachtwoord e.d.) als `"***"`; achter login/admin; knop "Config downloaden" op `/settings`. Enkel exporteren (terugzetten later). Doel: een defecte controller snel en juist vervangen. ±60 regels, geen extra RAM. Bewaren in de repo (map `config/`) | alle rooms |
+| 4c | ✅ **v3.13** | **Netwerklessen** uit VAKANTIEHUIZEN: DNS-reserve 8.8.8.8 + regel DNS, setup als enkel AP, nood-AP zoekt niet naar de router zolang er een bezoeker is, geen SNTP (klok van de browser) | alle rooms |
 | 5 | later | **Generieke I/O** op GP1 (IO12), GP2 (IO7), GP4 (IO18): per pin uit · digitale ingang · digitale uitgang · PWM, met bijnaam; `/json` `ap`, `aq`, `as`. Pas als er een toepassing is | alle rooms |
 | 6 | later | **Pagina's apart** in `.h`-bestanden (`/update`, `/advanced`, `/settings`), met vaste `id` per veld i.p.v. zoeken op labeltekst. Onderhoud | alle rooms |
 | 7 | — | **Uitrol:** elke Photon-room krijgt een ESP32 met deze sketch (na de B&B: BADK, INKOM, KEUKEN, WASPL, ZITPL) | |
@@ -105,7 +111,9 @@ Versienummers lopen vanaf v3.9 gewoon door (v3.10, v3.11, …).
 
 | Versie | Datum | Wat |
 |---|---|---|
-| **v3.11** | 26/11 | /advanced: schakelaar nachtlampje = echte stand, strookinstellingen live onder de strookrij; snelheid tot 60 s; strooknaam in `/capabilities` |
+| **v3.13** | 28/11 | **Netwerklessen:** vast IP met DNS router + 8.8.8.8 (nagekeken na verbinden en elke minuut), regel DNS op /advanced; setupmodus enkel AP; nood-AP pauzeert het zoeken naar de router zolang er iemand op zit; SNTP weg (datum/tijd in de kop van de browser) |
+| **v3.12** | 28/11 | **Config bewaren en terugzetten:** `/config.json` (alle NVS-sleutels met label, volgorde van /settings, wachtwoorden `***`, blobs hex), `POST /config_restore` (type uit `CFG_LABELS`), blok "Configuratie bewaren" op /settings; `bin/…_VOLLEDIG.bin` + `docs/CONTROLLER_VERVANGEN.md` |
+| v3.11 | 26/11 | /advanced: schakelaar nachtlampje = echte stand, strookinstellingen live onder de strookrij; snelheid tot 60 s; strooknaam in `/capabilities` |
 | v3.10 | 26/11 | **Lange effectstrook:** max. 20 gewone pixels + strook 0–300 op dezelfde lijn, regenboog en kleurwissel, stroomgrens, lengte live; `t`/`u` één teken extra |
 | v3.9 | 26/11 | LDR elke 2 s, donker met hysterese en 10 s stabiliteit (nachtlampjes reageren binnen ±10 s) |
 | v3.8b.1 | 26/11 | Effectstrook live instellen (eigen formulier, `/set_fx`, geen herstart); instellingen via POST (strookvelden kwamen via GET nooit aan) |
