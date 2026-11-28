@@ -1,4 +1,4 @@
-// ESP32-C6 ROOM v3.11 — 26 nov 2026 — zonder Matter
+// ESP32-C6 ROOM v3.12 — 28 nov 2026 — zonder Matter
 // Zarlar thuisautomatisering — Room controller (Apple Home via de RPi-bridge, niet meer via Matter op de ESP32)
 // Filip Delannoy — Zarlardinge (BE)
 //
@@ -8,6 +8,15 @@
 // PARTITIETABEL: Compileer met "partitions.csv" in de schetsmap (Custom partition scheme):
 //   nvs (20 KB), otadata (8 KB), app0 (6 MB), app1 (6 MB), spiffs (~4 MB)
 //
+// v3.12 (28nov26): CONFIG BEWAREN EN TERUGZETTEN (FiDel 28/11, overgenomen uit VAKANTIEHUIZEN v1.16/v1.17).
+//                 (1) GET /config.json: alle sleutels van NVS "room-config" (automatisch overlopen) met label en
+//                 waarde, in de volgorde van /settings; wachtwoorden als ***; blobs (px_cols, fx) als hex; ?dl=1 =
+//                 download <kamer>_config_<datum>.json (datum van de browser, ?d=). (2) POST /config_restore: de
+//                 browser leest het bestand, toont een voorbeeld en stuurt "sleutel<TAB>waarde"-regels; de controller
+//                 schrijft met het type uit CFG_LABELS (bool/int/uchar/ulong/float/tekst/hex-blob) en herstart.
+//                 Niet teruggezet: wachtwoorden, Wi-Fi-naam, DS18B20-adressen/-aantal, sleutels zonder label.
+//                 (3) /settings: blok "Configuratie bewaren" (Bekijken, Downloaden, Terugzetten). Nieuwe NVS-sleutel?
+//                 Eén regel in CFG_LABELS.
 // v3.11 (26nov26): /ADVANCED + STROOKNAAM (FiDel 26/11). (1) Schakelaar van nachtlampjes en manuele pixels toont of
 //                 de lamp echt brandt (t); bij bewegingslampen blijft het "altijd aan" (u). Ook bij verversen. (Was:
 //                 nachtlampje toonde "handmatig omgeschakeld" → leek omgekeerd.) (2) Onder de rij van de strook: modus,
@@ -264,6 +273,64 @@
 #include "driver/gpio.h"     // v3.4.4: gpio_get_level
 #include "nvs.h"             // v3.4.4: NVS-bezetting in Diagnose
 struct NvsNs { char name[16]; size_t used; };   // v3.4.5: hier bovenaan (vóór de automatische prototypes)
+
+// v3.12: labels voor config-export en -terugzetten, in de volgorde van /settings. Sleutel op '*' = reeks
+// (sleutel + volgnummer, label met %d). kind: 's' gewoon, 'x' geheim (***), 'f' float (blob van 4 bytes).
+// rt (terugzetten): 'b' bool, 'i' int, 'c' uchar, 'L' ulong, 'f' float, 's' tekst, 'h' blob (hex), '-' niet.
+struct CfgLabel { const char* key; const char* label; char kind; char rt; };
+const CfgLabel CFG_LABELS[] = {
+  {"room_id",         "Kamernaam", 's', 's'},
+  {"wifi_ssid",       "WiFi SSID", 's', '-'},
+  {"wifi_password",   "WiFi wachtwoord", 'x', '-'},
+  {"static_ip",       "Vast IP (leeg = DHCP)", 's', 's'},
+  {"heat_setpoint",   "Verwarming: standaard-setpoint (graden C)", 's', 'i'},
+  {"vent_request",    "Ventilatie: standaardvraag (%)", 's', 'i'},
+  {"dew_en",          "Dauwpuntbeveiliging (1 = aan)", 's', 'b'},
+  {"dew_margin",      "Dauwpuntmarge (graden C)", 'f', 'f'},
+  {"hyst",            "Hysterese (graden C)", 'f', 'f'},
+  {"sp_min",          "Minimum setpoint (graden C)", 's', 'i'},
+  {"co2_lo",          "CO2 voor 0 % ventilatie (ppm)", 's', 'i'},
+  {"co2_hi",          "CO2 voor 100 % ventilatie (ppm)", 's', 'i'},
+  {"home_mode",       "Thuis/weg-modus (instelling)", 's', 'i'},
+  {"ldr_dark",        "LDR donker-drempel", 's', 'i'},
+  {"ldr_inv",         "LDR-drempel al op de nieuwe schaal (1 = ja)", 's', 'b'},
+  {"light_thresh",    "Lichtdrempel", 's', 'i'},
+  {"mov_window",      "Bewegingsvenster (ms)", 's', 'L'},
+  {"pixels_num",      "Aantal gewone pixels", 's', 'i'},
+  {"neo_r",           "Standaardkleur rood (0-255)", 's', 'c'},
+  {"neo_g",           "Standaardkleur groen (0-255)", 's', 'c'},
+  {"neo_b",           "Standaardkleur blauw (0-255)", 's', 'c'},
+  {"pixel_nick_*",    "Pixel %d: naam", 's', 's'},
+  {"px_modes",        "Pixelmodi (per pixel 0 manueel, 1 MOV1, 2 MOV2, 3 nachtlampje)", 's', 's'},
+  {"px_cols",         "Pixelkleuren (per pixel: aan + R G B, hex)", 's', 'h'},
+  {"co2_en",          "SCD41 (CO2) aanwezig (1 = ja)", 's', 'b'},
+  {"mov2_en",         "MOV2 aanwezig (1 = ja)", 's', 'b'},
+  {"tstat_en",        "Hardware-thermostaat aanwezig (1 = ja)", 's', 'b'},
+  {"adc_en",          "Generic ADC (GP3) aan (1 = ja)", 's', 'b'},
+  {"adc_name",        "Generic ADC: naam", 's', 's'},
+  {"adc_fac",         "Generic ADC: factor spanningsdeler", 'f', 'f'},
+  {"scd_asc",         "SCD41 automatische kalibratie (1 = aan)", 's', 'b'},
+  {"scd_toff",        "SCD41 temperatuuroffset (graden C)", 'f', 'f'},
+  {"scd_ref",         "SCD41 CO2 buitenlucht (ppm)", 's', 'i'},
+  {"serial_verbose",  "Seriele statusrapporten (1 = aan)", 's', 'b'},
+  {"serial_intv",     "Seriele statusrapporten: interval (s)", 's', 'i'},
+  {"ds_count",        "DS18B20: aantal geregistreerd", 's', '-'},
+  {"ds_addr_*",       "DS18B20 %d: adres", 's', '-'},
+  {"ds_nick_*",       "DS18B20 %d: naam", 's', 's'},
+  {"ds_primary",      "Primaire DS18B20 (kamer), nummer", 's', 'i'},
+  {"fx",              "Effectstrook: instellingen (hex)", 's', 'h'},
+  {"curr_setpoint",   "Bediening: gekozen temperatuur (graden C)", 's', 'i'},
+  {"home_mode_state", "Bediening: thuis (1) / uit (0)", 's', 'i'},
+  {"pixel_mode_0",    "Bediening: pixel MOV1 AUTO/MANUEEL", 's', 'i'},
+  {"pixel_mode_1",    "Bediening: pixel MOV2 AUTO/MANUEEL", 's', 'i'},
+  {"pixel_on_*",      "Bediening: pixel %d aan", 's', 'b'},
+  {"pixel_user_on_*", "Bediening: pixel %d aan (gebruiker)", 's', 'b'},
+  {"px_ovr",          "Bediening: pixels tijdelijk overschreven", 's', 's'},
+  {"bed_state",       "Bediening: bed-modus aan", 's', 'b'},
+  {"fade_duration",   "Bediening: dim-snelheid (s)", 's', 'i'},
+  {"light_on_min",    "Bediening: licht-aan tijd (min)", 's', 'i'},
+};
+const int CFG_LABELS_N = sizeof(CFG_LABELS) / sizeof(CFG_LABELS[0]);
 // v3.8b: effectstrook (één NVS-blob "fx"); hier bovenaan vóór de automatische prototypes
 struct FxCfgV38 {          // v3.8b-indeling (31 bytes), enkel voor de migratie
   int8_t from, to; uint8_t mode, eff, col_en, r, g, b, speed, bri; char name[21];
@@ -308,7 +375,7 @@ void releaseUsbPins() {
   usb_serial_jtag_ll_phy_enable_pad(false);
 }
 
-#define ROOM_VERSION "v3.11"  // v3.2: enige plaats met het versienummer
+#define ROOM_VERSION "v3.12"  // v3.2: enige plaats met het versienummer
 
 // v3.2: reden van de laatste herstart, leesbaar
 esp_reset_reason_t boot_reason = ESP_RST_UNKNOWN;
@@ -1478,6 +1545,204 @@ const char* getFormattedDateTime() {
 
 
 
+
+// ============== v3.12: CONFIG BEWAREN EN TERUGZETTEN ==============
+void cfgPrintJsonStr(AsyncResponseStream *p, const char *v) {
+  p->print('"');
+  for (const char *c = v; *c; c++) {
+    if (*c == '"' || *c == '\\') { p->print('\\'); p->print(*c); }
+    else if ((uint8_t)*c < 0x20) p->printf("\\u%04x", (uint8_t)*c);
+    else p->print(*c);
+  }
+  p->print('"');
+}
+
+void cfgPrintEntry(AsyncResponseStream *p, nvs_handle_t h, const char *key, nvs_type_t type, const char *label, char kind, bool &first) {
+  p->print(first ? "\n    " : ",\n    ");
+  first = false;
+  cfgPrintJsonStr(p, key);
+  p->print(": { \"label\": ");
+  cfgPrintJsonStr(p, label);
+  p->print(", \"value\": ");
+  switch (type) {
+    case NVS_TYPE_U8:  { uint8_t v = 0;  nvs_get_u8(h, key, &v);  p->printf("%u", (unsigned)v); break; }
+    case NVS_TYPE_I8:  { int8_t v = 0;   nvs_get_i8(h, key, &v);  p->printf("%d", (int)v); break; }
+    case NVS_TYPE_U16: { uint16_t v = 0; nvs_get_u16(h, key, &v); p->printf("%u", (unsigned)v); break; }
+    case NVS_TYPE_I16: { int16_t v = 0;  nvs_get_i16(h, key, &v); p->printf("%d", (int)v); break; }
+    case NVS_TYPE_U32: { uint32_t v = 0; nvs_get_u32(h, key, &v); p->printf("%lu", (unsigned long)v); break; }
+    case NVS_TYPE_I32: { int32_t v = 0;  nvs_get_i32(h, key, &v); p->printf("%ld", (long)v); break; }
+    case NVS_TYPE_STR: {
+      size_t len = 0;
+      if (nvs_get_str(h, key, NULL, &len) != ESP_OK || len == 0 || len > 512) { p->print("\"\""); break; }
+      char *buf = (char *)malloc(len);
+      if (!buf) { p->print("null"); break; }
+      nvs_get_str(h, key, buf, &len);
+      if (kind == 'x') p->print(buf[0] ? "\"***\"" : "\"\"");
+      else cfgPrintJsonStr(p, buf);
+      free(buf);
+      break;
+    }
+    case NVS_TYPE_BLOB: {
+      size_t len = 0;
+      if (nvs_get_blob(h, key, NULL, &len) != ESP_OK || len == 0 || len > 512) { p->print("null"); break; }
+      uint8_t *b = (uint8_t *)malloc(len);
+      if (!b) { p->print("null"); break; }
+      nvs_get_blob(h, key, b, &len);
+      if (kind == 'f' && len == 4) { float f; memcpy(&f, b, 4); p->printf("%.2f", f); }
+      else { p->print('"'); for (size_t i = 0; i < len; i++) p->printf("%02X", b[i]); p->print('"'); }
+      free(b);
+      break;
+    }
+    default: p->print("null"); break;
+  }
+  p->print(" }");
+}
+
+void handleConfigExport(AsyncWebServerRequest *request) {
+  char date[11] = "";   // datum van de browser (?d=JJJJ-MM-DD)
+  if (request->hasParam("d")) {
+    String d = request->getParam("d")->value();
+    int n = 0;
+    for (unsigned i = 0; i < d.length() && n < 10; i++) { char c = d[i]; if ((c >= '0' && c <= '9') || c == '-') date[n++] = c; }
+    date[n] = 0;
+  }
+  const int MAXK = 200;
+  struct K { char key[16]; nvs_type_t type; bool done; };
+  K *keys = (K *)malloc(sizeof(K) * MAXK);
+  if (!keys) { request->send(500, "text/plain", "geen geheugen"); return; }
+  int nk = 0;
+  nvs_iterator_t it = NULL;
+  esp_err_t res = nvs_entry_find(NVS_DEFAULT_PART_NAME, "room-config", NVS_TYPE_ANY, &it);
+  while (res == ESP_OK && nk < MAXK) {
+    nvs_entry_info_t info;
+    nvs_entry_info(it, &info);
+    strlcpy(keys[nk].key, info.key, sizeof(keys[nk].key));
+    keys[nk].type = info.type; keys[nk].done = false; nk++;
+    res = nvs_entry_next(&it);
+  }
+  nvs_release_iterator(it);
+  nvs_handle_t h;
+  if (nvs_open("room-config", NVS_READONLY, &h) != ESP_OK) { free(keys); request->send(500, "text/plain", "NVS niet leesbaar"); return; }
+
+  AsyncResponseStream *p = request->beginResponseStream("application/json");
+  if (request->hasParam("dl")) {
+    char fn[96], rn[40]; int n = 0;
+    for (const char *c = room_id; *c && n < 32; c++) if (isalnum((uint8_t)*c) || *c == '-' || *c == '_') rn[n++] = *c;
+    rn[n] = 0;
+    snprintf(fn, sizeof(fn), "attachment; filename=\"%s_config%s%s.json\"", rn[0] ? rn : "room", date[0] ? "_" : "", date);
+    p->addHeader("Content-Disposition", fn);
+  }
+  p->print("{\n  \"room\": "); cfgPrintJsonStr(p, room_id);
+  p->print(",\n  \"version\": \"ROOM " ROOM_VERSION "\"");
+  p->print(",\n  \"date\": "); cfgPrintJsonStr(p, date);
+  p->print(",\n  \"mac\": "); cfgPrintJsonStr(p, WiFi.macAddress().c_str());
+  p->printf(",\n  \"ip\": \"%s\"", WiFi.localIP().toString().c_str());
+  p->print(",\n  \"nvs\": {");
+  bool first = true;
+  char kbuf[20], lbuf[96];
+  for (int t = 0; t < CFG_LABELS_N; t++) {
+    const CfgLabel &L = CFG_LABELS[t];
+    size_t kl = strlen(L.key);
+    if (kl && L.key[kl - 1] == '*') {
+      for (int idx = 0; idx < 64; idx++) {
+        snprintf(kbuf, sizeof(kbuf), "%.*s%d", (int)(kl - 1), L.key, idx);
+        for (int i = 0; i < nk; i++) if (!keys[i].done && !strcmp(keys[i].key, kbuf)) {
+          snprintf(lbuf, sizeof(lbuf), L.label, idx);
+          cfgPrintEntry(p, h, kbuf, keys[i].type, lbuf, L.kind, first);
+          keys[i].done = true;
+        }
+      }
+    } else {
+      for (int i = 0; i < nk; i++) if (!keys[i].done && !strcmp(keys[i].key, L.key)) {
+        cfgPrintEntry(p, h, L.key, keys[i].type, L.label, L.kind, first);
+        keys[i].done = true;
+      }
+    }
+  }
+  for (int i = 0; i < nk; i++) if (!keys[i].done) cfgPrintEntry(p, h, keys[i].key, keys[i].type, "(geen label)", 's', first);
+  p->print("\n  }\n}\n");
+  nvs_close(h);
+  free(keys);
+  request->send(p);
+}
+
+int cfgFindLabel(const char *key) {
+  for (int t = 0; t < CFG_LABELS_N; t++) {
+    const char *k = CFG_LABELS[t].key;
+    size_t kl = strlen(k);
+    if (kl && k[kl - 1] == '*') {
+      if (strncmp(key, k, kl - 1) != 0) continue;
+      const char *d = key + kl - 1;
+      if (!*d) continue;
+      bool digits = true;
+      for (; *d; d++) if (*d < '0' || *d > '9') { digits = false; break; }
+      if (digits) return t;
+    } else if (!strcmp(key, k)) return t;
+  }
+  return -1;
+}
+
+int cfgHexNibble(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  return -1;
+}
+
+// POST /config_restore, veld "cfg" = regels "sleutel<TAB>waarde" (de browser zet het JSON-bestand om)
+void handleConfigRestore(AsyncWebServerRequest *request) {
+  if (!request->hasParam("cfg", true)) { request->send(400, "text/plain", "Geen gegevens ontvangen."); return; }
+  String cfg = request->getParam("cfg", true)->value();
+  int ok = 0, skipped = 0;
+  String skip;
+  preferences.begin("room-config", false);
+  int pos = 0;
+  while (pos < (int)cfg.length()) {
+    int nl = cfg.indexOf('\n', pos);
+    if (nl < 0) nl = cfg.length();
+    String line = cfg.substring(pos, nl);
+    pos = nl + 1;
+    line.replace("\r", "");
+    int tab = line.indexOf('\t');
+    if (tab <= 0) continue;
+    String key = line.substring(0, tab), val = line.substring(tab + 1);
+    int t = (key.length() <= 15) ? cfgFindLabel(key.c_str()) : -1;
+    char rt = (t >= 0) ? CFG_LABELS[t].rt : '-';
+    bool bad = false;
+    if (rt != '-' && val != "***") {
+      switch (rt) {
+        case 'b': preferences.putBool(key.c_str(), val.toInt() != 0 || val == "true"); break;
+        case 'i': preferences.putInt(key.c_str(), val.toInt()); break;
+        case 'c': preferences.putUChar(key.c_str(), (uint8_t)constrain(val.toInt(), 0, 255)); break;
+        case 'L': preferences.putULong(key.c_str(), strtoul(val.c_str(), nullptr, 10)); break;
+        case 'f': preferences.putFloat(key.c_str(), val.toFloat()); break;
+        case 'h': {
+          int n = val.length() / 2;
+          if (n <= 0 || n > 512 || (val.length() & 1)) { bad = true; break; }
+          uint8_t *b = (uint8_t *)malloc(n);
+          if (!b) { bad = true; break; }
+          for (int i = 0; i < n && !bad; i++) {
+            int hi = cfgHexNibble(val[2 * i]), lo = cfgHexNibble(val[2 * i + 1]);
+            if (hi < 0 || lo < 0) bad = true; else b[i] = (hi << 4) | lo;
+          }
+          if (!bad) preferences.putBytes(key.c_str(), b, n);
+          free(b);
+          break;
+        }
+        default: preferences.putString(key.c_str(), val); break;
+      }
+    } else bad = true;
+    if (bad) { skipped++; if (skip.length() < 300) { skip += skip.length() ? ", " : ""; skip += key; } }
+    else ok++;
+  }
+  preferences.end();
+  Serial.printf("[CONFIG] %d instellingen teruggezet, %d overgeslagen\n", ok, skipped);
+  char msg[480];
+  snprintf(msg, sizeof(msg), "%d instellingen teruggezet. Niet teruggezet (%d): %s. De controller herstart nu.",
+           ok, skipped, skip.length() ? skip.c_str() : "-");
+  request->send(200, "text/plain", msg);
+  if (ok > 0) { restart_cause = CW_SAVE; restart_at = millis() + 3000UL; }   // herstart vanuit loop()
+}
 
 void setup() {
   Serial.begin(115200);
@@ -2656,6 +2921,8 @@ if (ap_mode_active || ap_rescue) {   // v3.6: ook bij het nood-AP
 }
 
 // === SETTINGS PAGE - v2.5 AsyncResponseStream ===
+server.on("/config.json", HTTP_GET, [](AsyncWebServerRequest *request) { handleConfigExport(request); });       // v3.12
+server.on("/config_restore", HTTP_POST, [](AsyncWebServerRequest *request) { handleConfigRestore(request); }); // v3.12
 server.on("/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
     crumbW(CW_SETTINGS);  // v3.3
   // v2.5: AsyncResponseStream — geen html.reserve(10000) meer op de heap
@@ -2990,6 +3257,35 @@ server.on("/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
     "document.getElementById('fxok').textContent=(t=='OK'?'\u2713 toegepast':t);"
     "setTimeout(function(){document.getElementById('fxok').textContent='';},3000);});return false;}</script>",
     fx.col_en ? " checked" : "", fx.r, fx.g, fx.b, fx.speed, fx.bri, fx.maxA);
+  // v3.12: configuratie bewaren en terugzetten
+  p->print(F("<h3 style=\"color:#369;margin-top:24px;\">Configuratie bewaren</h3>"
+    "<p style=\"font-size:13px;color:#555;\">Alle instellingen met uitleg, in de volgorde van deze pagina (wachtwoorden als ***). "
+    "Na elke wijziging: downloaden en bewaren (repo, map bin/), voor als de controller ooit vervangen moet worden.</p>"
+    "<a class=\"btn\" id=\"cfgview\" href=\"/config.json\" target=\"_blank\">Bekijken</a> "
+    "<a class=\"btn\" id=\"cfgdl\" href=\"/config.json?dl=1\">Downloaden</a>"
+    "<p style=\"font-size:13px;color:#555;margin-top:14px;\"><b>Terugzetten</b> (bv. op een nieuwe controller): kies een configbestand, "
+    "controleer het voorbeeld en bevestig. Wachtwoorden, WiFi-naam en DS18B20-adressen worden niet overschreven. Daarna herstart de controller.</p>"
+    "<input type=\"file\" id=\"cfgfile\" accept=\".json,application/json\">"
+    "<div id=\"cfgprev\" style=\"font-size:12px;margin-top:8px;\"></div>"
+    "<script>(function(){var d=new Date();var s=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);"
+    "document.getElementById('cfgview').href='/config.json?d='+s;document.getElementById('cfgdl').href='/config.json?dl=1&d='+s;"
+    "var f=document.getElementById('cfgfile'),pv=document.getElementById('cfgprev'),lines='';"
+    "function esc(t){return String(t).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}"
+    "f.onchange=function(){var fl=f.files[0];if(!fl)return;var rd=new FileReader();rd.onload=function(){var j;"
+    "try{j=JSON.parse(rd.result);}catch(e){pv.innerHTML='<b style=\"color:#c00\">Geen geldig configbestand.</b>';return;}"
+    "if(!j||!j.nvs){pv.innerHTML='<b style=\"color:#c00\">Geen geldig configbestand (geen nvs).</b>';return;}"
+    "var cur=(document.querySelector('.header-left')||{}).firstChild;cur=cur?String(cur.textContent).trim():'';var h='',n=0;lines='';"
+    "if(j.room&&cur&&j.room!==cur)h+='<p style=\"color:#c60\"><b>Let op:</b> bestand van \"'+esc(j.room)+'\", deze controller heet \"'+esc(cur)+'\".</p>';"
+    "h+='<p>Bestand: '+esc(j.room||'?')+', firmware '+esc(j.version||'?')+', '+esc(j.date||'?')+'</p><table style=\"width:100%\">';"
+    "for(var k in j.nvs){var e=j.nvs[k],v=(e&&typeof e==='object'&&'value' in e)?e.value:e;if(v===null||v===undefined)continue;"
+    "var sv=String(v).replace(/[\\t\\r\\n]/g,' ');lines+=k+'\\t'+sv+'\\n';n++;"
+    "h+='<tr><td>'+esc((e&&e.label)||k)+'</td><td style=\"word-break:break-all\">'+esc(sv)+'</td></tr>';}"
+    "h+='</table><button type=\"button\" class=\"btn\" id=\"cfggo\" style=\"margin-top:8px;\">Deze '+n+' instellingen terugzetten</button>';"
+    "pv.innerHTML=h;document.getElementById('cfggo').onclick=function(){if(!confirm('Instellingen overschrijven en herstarten?'))return;"
+    "var b=this;b.disabled=true;b.textContent='Bezig...';"
+    "fetch('/config_restore',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'cfg='+encodeURIComponent(lines)})"
+    ".then(function(r){return r.text();}).then(function(t){pv.innerHTML='<p><b>'+esc(t)+'</b></p>';setTimeout(function(){location.reload();},20000);})"
+    ".catch(function(){pv.innerHTML='<b style=\"color:#c00\">Terugzetten mislukt.</b>';});};};rd.readAsText(fl);};})();</script>"));
   p->print(F("</div></div></body></html>"));
 
   request->send(p);
