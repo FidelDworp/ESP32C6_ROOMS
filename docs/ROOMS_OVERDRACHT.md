@@ -19,7 +19,7 @@ Start van een **nieuw gesprek met Claude** over de ROOM-sketch en de overstap va
 
 | Controller | Stand |
 |---|---|
-| **Eetplaats** (room80, testbord) | **v3.13** sinds 28/11 ±21:50, **v3.14 klaar** (sun_en wissen, kop korter). v3.12 getest (downloaden + terugzetten werkt). v3.13 nog te testen (§4) |
+| **Eetplaats** (room80, testbord) | **v3.14** sinds 28/11 ±22:25 (sun_en gewist, config opnieuw in `bin/`). v3.12 getest (downloaden + terugzetten werkt). v3.13 nog te testen (§4) |
 | **B&B** | hardware gebouwd 28/11; opstarten volgens [BANDB](BANDB.md) §5 |
 | Dashboard (matrix, logging) | `.60`, v6.6 |
 | RPi (portal + Apple Home-bridge) | `.50:3000`, bijgewerkt 26/11 (bridge v0.8.1, tab Lichten met namen) |
@@ -39,7 +39,7 @@ Start van een **nieuw gesprek met Claude** over de ROOM-sketch en de overstap va
 ## 4. Open punten
 
 1. **v3.13 testen:** router 2–3 min uit (niet tijdens tv-avond) → nood-AP "ROOM-Eetplaats" verschijnt; met de gsm erop blijft het staan; gsm eraf → room80 vindt de router terug, Diagnose "1 keer weggevallen". `/advanced`: DNS `192.168.0.1 · 8.8.8.8`; Dashboard-rijen blijven komen.
-2. **Configbestand room80:** na v3.14 opnieuw downloaden naar `bin/` (`sun_en` moet weg zijn). Pixelnamen 5–29 en de DS18B20 heten nog "Testroom …": eventueel hernoemen en de config opnieuw downloaden naar `bin/`.
+2. **Configbestand room80:** Pixelnamen 5–29 en de DS18B20 heten nog "Testroom …": eventueel hernoemen en de config opnieuw downloaden naar `bin/`.
 3. **Browserflash testen** met een reserve-devkit (stappen 2–5 van [CONTROLLER_VERVANGEN](CONTROLLER_VERVANGEN.md)), vóór Maarten het ooit nodig heeft.
 4. **Nog thuis te testen:** IO2 aan GND → Generic ADC ±0,00 V · `http://eetplaats.local/` · bewegingslamp 's avonds aan, overdag niet.
 5. Pinvolgorde van de RJ45 op het shield (pin 1–8) dezelfde als de klemvolgorde op de tekening?

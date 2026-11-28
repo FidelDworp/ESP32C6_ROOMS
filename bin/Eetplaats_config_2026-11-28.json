@@ -1,6 +1,6 @@
 {
   "room": "Eetplaats",
-  "version": "ROOM v3.12",
+  "version": "ROOM v3.14",
   "date": "2026-11-28",
   "mac": "58:8C:81:32:29:54",
   "ip": "192.168.0.80",
@@ -87,7 +87,6 @@
     "px_ovr": { "label": "Bediening: pixels tijdelijk overschreven", "value": "000000000000000000000000000000" },
     "bed_state": { "label": "Bediening: bed-modus aan", "value": 0 },
     "fade_duration": { "label": "Bediening: dim-snelheid (s)", "value": 1 },
-    "light_on_min": { "label": "Bediening: licht-aan tijd (min)", "value": 0 },
-    "sun_en": { "label": "(geen label)", "value": 0 }
+    "light_on_min": { "label": "Bediening: licht-aan tijd (min)", "value": 0 }
   }
 }
