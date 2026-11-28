@@ -1,8 +1,25 @@
 # Overdracht — project "Rooms" (Zarlar ROOM-controllers)
 
-*Stand 25 november 2026 — Filip Delannoy (FiDel), Zarlardinge (BE)*
+*Stand 28 november 2026 — Filip Delannoy (FiDel), Zarlardinge (BE)*
 
 Start van een **nieuw gesprek met Claude** over de ROOM-sketch en de overstap van de Photon-rooms naar ESP32-C6. Wat de sketch doet, het plan, de `/json`-keys en de versies staan in de [README](../README.md); wat er in een room zit in de [ROOM-standaard](ROOM_STANDAARD.md); de ombouw en de B&B in [aansluitingen.md](aansluitingen.md). Overkoepelend: [`ZARLAR_OVERDRACHT.md`](https://github.com/FidelDworp/Zarlardinge-Home-Automation/blob/main/docs/ZARLAR_OVERDRACHT.md).
+
+## 0. Start van het volgende gesprek (geschreven 28/11)
+
+**Wat er gebeurde (in het Vakantiehuizen-gesprek, 28/11):** de lessen en functies van de VAKANTIEHUIZEN-sketch (v1.14a–v1.17) zijn overgenomen in de ROOM-sketch:
+- **v3.12, getest op room80:** config bewaren en terugzetten. `/config.json` geeft alle NVS-sleutels van `room-config` met label in de volgorde van `/settings` (wachtwoorden `***`); `/settings` → "Configuratie bewaren": **Bekijken**, **Downloaden**, **Terugzetten** (voorbeeld + bevestigen, `POST /config_restore`, type per sleutel uit `CFG_LABELS`). Eerste bestand: `bin/Eetplaats_config_2026-11-28.json`.
+- **v3.13, geflasht op room80 (28/11 ±21:50):** DNS router + 8.8.8.8 en regel "DNS" op `/advanced`; setupmodus enkel AP; nood-AP zoekt niet naar de router zolang er iemand op zit; geen SNTP meer (datum/tijd in de kop van de browser).
+- **Nieuw document voor Maarten:** [`CONTROLLER_VERVANGEN.md`](CONTROLLER_VERVANGEN.md): defecte controller vervangen zonder Arduino IDE (firmware via esptool-js in Chrome met `bin/…_VOLLEDIG.bin`, Wi-Fi via "ROOM-Testroom", configbestand terugzetten, hetzelfde vaste IP voor Dashboard/Portal/Apple Home).
+- **Compileren in de sessie:** `tools/gen_protos.py` (zie §4).
+
+**Eerste opdrachten voor het nieuwe gesprek, in deze volgorde:**
+1. **Docs opkuisen** zoals in de VAKANTIEHUIZEN-repo (27/11): korte README (wat, status, instellingen per room in een tabel, documentenoverzicht, repo-indeling), documenten per onderwerp, ballast weg (afgewerkte plannen, oude statussen per datum, dubbele versietabellen, lange changelogs: samenvatten, de rest staat in de git-geschiedenis). Ook de lange changelog in de kop van de sketch naar een `docs/VERSIEGESCHIEDENIS.md` (zoals VAKANTIEHUIZEN v1.14a) bij de volgende sketchversie. Te bekijken: `README.md` (13 KB), `ROOM_STANDAARD.md` (11 KB, nog juist?), `aansluitingen.md` (13 KB, B&B-deel nog actueel?), deze overdracht. Eerst een voorstel van de nieuwe indeling aan FiDel voorleggen.
+2. **v3.13 afwerken:** router 2–3 min uit (als het past, niet tijdens tv-avond) → nood-AP "ROOM-Eetplaats" verschijnt; met de gsm erop blijft het staan (geen wegvallen); gsm eraf → room80 vindt de router terug. `/advanced`: DNS `192.168.0.1 · 8.8.8.8`; Dashboard-rijen blijven komen.
+3. **Kleine punten uit het configbestand van room80:**
+   - `sun_en` staat er "(geen label)": oude sleutel van de zonlichtsensor (weg sinds v3.5). Ofwel een label "oud, niet meer gebruikt" met `rt '-'`, ofwel de sleutel wissen (bv. via de bestaande NVS-opkuis).
+   - Pixelnamen 5–29 en de DS18B20 heten nog "Testroom …" (standaardnamen van vóór de kamernaam): eventueel een nette naam geven en daarna de config opnieuw downloaden naar `bin/`.
+4. **Browserflash testen** met een reserve-devkit (stappen 2–5 van `CONTROLLER_VERVANGEN.md`) vóór Maarten het ooit nodig heeft.
+5. Daarna het gewone plan (README): B&B live, generieke I/O, …
 
 ## 1. Werkwijze
 
