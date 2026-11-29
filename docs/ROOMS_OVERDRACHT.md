@@ -1,6 +1,6 @@
 # Overdracht — project "Rooms" (Zarlar ROOM-controllers)
 
-*Stand 28 november 2026 — Filip Delannoy (FiDel), Zarlardinge (BE)*
+*Stand 29 november 2026 — Filip Delannoy (FiDel), Zarlardinge (BE)*
 
 Start van een **nieuw gesprek met Claude** over de ROOM-sketch en de overstap van de Photon-rooms naar ESP32-C6. Overzicht van de documenten: [README](../README.md). Techniek: [TECHNIEK](TECHNIEK.md). Systeembreed: [`ZARLAR_OVERDRACHT.md`](https://github.com/FidelDworp/Zarlardinge-Home-Automation/blob/main/docs/ZARLAR_OVERDRACHT.md).
 
@@ -30,6 +30,7 @@ Start van een **nieuw gesprek met Claude** over de ROOM-sketch en de overstap va
 | # | Wat | Voor |
 |---|---|---|
 | 1 | **B&B gaat live** (5 Powerpixels + strook van 12 "Treden") | B&B |
+| 1b | **OTA-beveiliging** (zoals Vakantiehuizen v1.18b, 29/11): `/update` weigert bestanden met `VOLLEDIG`, `merged`, `bootloader` of `partitions` in de naam en controleert of de inhoud een firmware is (anders kan een volledig `.bin` via OTA het bord onopstartbaar maken). Een paar regels; eerst GO vragen | alle rooms |
 | 2 | later: **Generieke I/O** op GP1 (IO12), GP2 (IO7), GP4 (IO18): per pin uit · digitale ingang · digitale uitgang · PWM, met bijnaam; `/json` `ap`, `aq`, `as`. Pas als er een toepassing is | alle rooms |
 | 3 | later: **Pagina's apart** in `.h`-bestanden (`/update`, `/advanced`, `/settings`), met vaste `id` per veld i.p.v. zoeken op labeltekst. Onderhoud | alle rooms |
 | 4 | **Uitrol:** BADK, INKOM, KEUKEN, WASPL, ZITPL, één per één volgens [aansluitingen](aansluitingen.md) | |
