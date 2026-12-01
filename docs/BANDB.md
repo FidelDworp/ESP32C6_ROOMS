@@ -47,7 +47,7 @@ Buitenlicht N2, E1, E2 via **drie 24V-drivers van 300 mA** (één per LED-paar).
 *Montage (alles spanningsloos)*
 1. Voedingen uit, 230V los.
 2. Alles monteren en bedraden, elke draad aan beide uiteinden labelen. **Zekeringen nog niet** plaatsen, **ESP32's nog niet** insteken.
-3. Weerstand meten: +5V, +12V en +24V elk tegen GND én tegen elkaar: nergens kortsluiting.
+3. Weerstand meten: +5V, +12V en +24V elk tegen GND én tegen elkaar, en alle vier (ook GND) tegen de **alu-plaat**: overal open, nergens kortsluiting.
 4. Polariteit nakijken van lampen, LED-drivers en LED-paren buiten.
 
 *Opstarten, stap voor stap*
@@ -61,3 +61,17 @@ Buitenlicht N2, E1, E2 via **drie 24V-drivers van 300 mA** (één per LED-paar).
 11. **Eerst de B&B-ESP32** insteken, geflasht met de laatste ROOM-sketch (nieuw bord: `…_VOLLEDIG.bin`). `/json` nakijken. In `/settings`: kamernaam, IP .75, MOV2, SCD41 en thermostaatcontact aan; pixels zoals in §2. Elke Powerpixel apart testen. Diagnose → eenmaal "Ongebruikte NVS-gegevens wissen". SCD41 kalibreren ([aansluitingen §3](aansluitingen.md#3-bij-elke-nieuwe-scd41)). Op het Dashboard R-BandB op **actief** zetten (logging). Config downloaden naar `bin/BandB_config_<datum>.json`.
 12. Dan de **ACCESS3-ESP32** insteken: PWM E, PWM N2, PIR E, PIR N2 en de reeds testen.
 13. Na **een uur** branden: Powerpixels, drivers en zekeringhouders voelen, schroefklemmen natrekken; **12 V meten op het bord met alle lampen aan** (spanningsval over de kabel uit de kelder).
+
+## 6. Foto's
+
+**Powerpixels (29/11).** Van rechts naar links: B&B-controller, dan pixel 0 Leeslampjes, 1 Badkamer, 2 Tafelspot, 3 Bedlampjes, 4 Spanlampen. De drie kanalen van elke Powerpixel zijn doorverbonden (wit). De schakelaars van Maarten hangen aan de witte klemmetjes: S3 op pixel 1 (badkamer), S2 op pixel 2 (tafelspot), S1 op pixel 4 (spanlampen). De rode draadjes zijn de fix-draadjes naar +12V (Wago "12"). Links aan pixel 4 komt de strook "Treden".
+
+![Powerpixels B&B](fotos/bandb_powerpixels_2026-11-29.jpg)
+
+**Trespa-plaat (29/11).** Links ACCESS3: de drie 24V-drivers voor het buitenlicht (N2, E1, E2), het shield met de RJ45's en de ACCESS3-controller (blauw). Rechts de B&B: de Powerpixels en de B&B-controller. Erboven de tekening.
+
+![Trespa-plaat B&B en ACCESS3](fotos/bandb_trespa_2026-11-29.jpg)
+
+**Met de alu-plaat (1/12).** Bovenaan: links de klemmen naar de lichtkringen, het GND-blok, het 12V-zekeringblok (één zekering per kring, gelabeld), het kleine zekeringblok (buitenleds, controllers) en rechts nog een GND-blok. Onderaan de Trespa-plaat van hierboven.
+
+![B&B en ACCESS3 met alu-plaat](fotos/bandb_alu_2026-12-01.jpg)
