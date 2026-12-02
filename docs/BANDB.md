@@ -72,6 +72,6 @@ Buitenlicht N2, E1, E2 via **drie 24V-drivers van 300 mA** (één per LED-paar).
 
 ![Trespa-plaat B&B en ACCESS3](fotos/bandb_trespa_2026-11-29.jpg)
 
-**Met de alu-plaat (1/12).** Bovenaan: links de klemmen naar de lichtkringen, het GND-blok, het 12V-zekeringblok (één zekering per kring, gelabeld), het kleine zekeringblok (buitenleds, controllers) en rechts nog een GND-blok. Onderaan de Trespa-plaat van hierboven.
+**Bedradingskast klaar (2/12), met de tekening.** Bovenaan op de alu-plaat: links de klemmen naar de lichtkringen (deursloten, leeslampjes, badkamer, tafelspot, bedlampjes, spanlampen), het GND-blok, het 12V-zekeringblok (één zekering per kring, gelabeld), het kleine zekeringblok (buitenleds, controllers) en rechts nog een GND-blok. Onderaan op de Trespa-plaat, van links naar rechts: de klemmen naar de buitenleds (N2, E1, E2) met hun drie 24V-drivers, de shields en ACCESS3, de Powerpixels (Spanlampen → Leeslampjes, met de aansluiting "Pixelstring" voor de strook links) en het B&B-shield.
 
-![B&B en ACCESS3 met alu-plaat](fotos/bandb_alu_2026-12-01.jpg)
+![Bedradingskast B&B en ACCESS3](fotos/bandb_klaar_2026-12-02.jpg)
