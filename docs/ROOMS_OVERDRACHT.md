@@ -1,6 +1,6 @@
 # Overdracht — project "Rooms" (Zarlar ROOM-controllers)
 
-*Stand 29 november 2026 — Filip Delannoy (FiDel), Zarlardinge (BE)*
+*Stand 3 december 2026 — Filip Delannoy (FiDel), Zarlardinge (BE)*
 
 Start van een **nieuw gesprek met Claude** over de ROOM-sketch en de overstap van de Photon-rooms naar ESP32-C6. Overzicht van de documenten: [README](../README.md). Techniek: [TECHNIEK](TECHNIEK.md). Systeembreed: [`ZARLAR_OVERDRACHT.md`](https://github.com/FidelDworp/Zarlardinge-Home-Automation/blob/main/docs/ZARLAR_OVERDRACHT.md).
 
@@ -27,15 +27,24 @@ Start van een **nieuw gesprek met Claude** over de ROOM-sketch en de overstap va
 
 ## 3. Plan
 
-| # | Wat | Voor |
-|---|---|---|
-| 1 | **B&B gaat live** (5 Powerpixels + strook van 12 "Treden") | B&B |
-| 1b | **OTA-beveiliging** (zoals Vakantiehuizen v1.18b, 29/11): `/update` weigert bestanden met `VOLLEDIG`, `merged`, `bootloader` of `partitions` in de naam en controleert of de inhoud een firmware is (anders kan een volledig `.bin` via OTA het bord onopstartbaar maken). Een paar regels; eerst GO vragen | alle rooms |
-| 2 | later: **Generieke I/O** op GP1 (IO12), GP2 (IO7), GP4 (IO18): per pin uit · digitale ingang · digitale uitgang · PWM, met bijnaam; `/json` `ap`, `aq`, `as`. Pas als er een toepassing is | alle rooms |
-| 3 | later: **Pagina's apart** in `.h`-bestanden (`/update`, `/advanced`, `/settings`), met vaste `id` per veld i.p.v. zoeken op labeltekst. Onderhoud | alle rooms |
-| 4 | **Uitrol:** BADK, INKOM, KEUKEN, WASPL, ZITPL, één per één volgens [aansluitingen](aansluitingen.md) | |
+**Versienummers tellen gewoon door, zonder letters** (afspraak 3/12): sketch v3.15, v3.16, … en script v1.7, v1.8, … Eén stap per versie, telkens na **GO** en met een testperiode. Komt er iets tussen, dan schuiven de nummers gewoon op.
 
-**Bewust niet:** de andere lessen uit Vakantiehuizen (bv. een andere AsyncTCP-versie) zijn voor ROOM niet nodig.
+| # | Versie | Soort werk | Wat | Voor |
+|---|---|---|---|---|
+| 1 | – | hardware | **B&B gaat live** (5 Powerpixels + strook van 12 "Treden") | B&B |
+| 2 | **v3.15** | veiligheid | **OTA-beveiliging** (zoals Vakantiehuizen v1.18c): `/update` weigert bestanden met `VOLLEDIG`, `merged`, `bootloader` of `partitions` in de naam, en elk bestand zonder app-beschrijving op byte 32 (magic `0xABCD5432`). Een volledig `.bin` via OTA kan het bord anders onopstartbaar maken | alle rooms |
+| 3 | **v3.16** | overzicht | **`/advanced` ordenen** (zoals Vakantiehuizen v1.18b): één tabel **Metingen** met vaste kolommen Temp · Vocht · CO₂ · Status (DHT22, SCD41, elke DS18B20, dauwpunt), bediening bovenaan, **diagnose onderaan** (fouten, power cycles, Wi-Fi) | alle rooms |
+| 4 | script **v1.7** | Sheet | **Script opkuisen** (zoals Vakantiehuizen v1.6): menu **"Rooms"** in de Sheet met 4 functies (Installeren / herstellen · Testmails sturen · Alarmen wissen · Kamerlijst herbouwen); al de rest intern (`_` achteraan), oude eenmalige functies weg | Sheet |
+| 5 | **v3.17** + script **v1.8** | Sheet | **`/json` in groepsvolgorde** (identiteit · temperaturen · vocht/lucht · licht/beweging · verlichting · diagnose) en **Sheet-kolommen in dezelfde volgorde**. `herschikKolommen_` verplaatst de bestaande kolommen (data blijft, geen archief); doPost doet het vanzelf. Zelfde sleutels, enkel de volgorde | alle rooms |
+| 6 | **v3.18** | energie | **Vermogen per lamp** in `/settings`: watt per pixel/Powerpixel en voor de effectstrook. `/advanced` toont het **vermogen nu** per lamp en in totaal (watt × helderheid = hoogste van R, G, B / 255). Nog geen teller | alle rooms |
+| 7 | **v3.19** + script **v1.9** | energie | **kWh-teller per kamer** (patroon van de branduren in Vakantiehuizen v1.19): opgeteld watt × helderheid × tijd, bewaard in NVS om het kwartier en vóór elke geplande herstart, knop **op 0** met datum uit de browser; uitsplitsing per lamp in `/advanced`. `/json` `kwh` → Sheet-kolom (kWh, 2 decimalen). Som van de kamers te vergelijken met de P1-meter | alle rooms |
+| 8 | script **v1.10** | bewaking | **Waarschuwingsmails** (zoals Vakantiehuizen): kamer stuurt geen gegevens meer, te koud, te vochtig, CO₂ te hoog; per kamer, met herstelmelding en max. 1 mail per 6 u. Enkel script | Sheet |
+| 9 | open | warmte | **Warmte per kamer:** eerst uitzoeken wat de warmte per kamer schakelt. Zijn er kranen/kleppen per zone (bv. via de HVAC-controller), dan daar een **open-tijdteller per zone** (× geschat vermogen). Zonder schakelaar per kamer enkel een vergelijkende **index** (graad-uren binnen–buiten, buitentemperatuur nodig) | te bespreken |
+| 10 | later | – | **Generieke I/O** op GP1 (IO12), GP2 (IO7), GP4 (IO18): per pin uit · digitale ingang · digitale uitgang · PWM, met bijnaam; `/json` `ap`, `aq`, `as`. Pas als er een toepassing is | alle rooms |
+| 11 | later | onderhoud | **Pagina's apart** in `.h`-bestanden (`/update`, `/advanced`, `/settings`), met vaste `id` per veld i.p.v. zoeken op labeltekst | alle rooms |
+| 12 | – | uitrol | **Uitrol:** BADK, INKOM, KEUKEN, WASPL, ZITPL, één per één volgens [aansluitingen](aansluitingen.md) | |
+
+**Overgenomen uit Vakantiehuizen (3/12):** OTA-beveiliging, geordende `/advanced`, `/json` en Sheet in groepsvolgorde met `herschikKolommen_`, script met menu, teller in NVS met reset-datum uit de browser, waarschuwingsmails. **Niet nodig:** de andere AsyncTCP-versie en de Proliphix-koppeling.
 
 ## 4. Open punten
 
