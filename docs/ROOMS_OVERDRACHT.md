@@ -55,6 +55,7 @@ Start van een **nieuw gesprek met Claude** over de ROOM-sketch en de overstap va
 3. **Browserflash testen** met een reserve-devkit (stappen 2–5 van [CONTROLLER_VERVANGEN](CONTROLLER_VERVANGEN.md)), vóór Maarten het ooit nodig heeft.
 4. **Nog thuis te testen:** IO2 aan GND → Generic ADC ±0,00 V · `http://eetplaats.local/` · bewegingslamp 's avonds aan, overdag niet.
 5. Pinvolgorde van de RJ45 op het shield (pin 1–8) dezelfde als de klemvolgorde op de tekening?
+6. **Zelf loggen (FiDel 4/12).** Volgt het principe **"elke controller logt zelf"** (FiDel 4/12, zie [ZARLAR_OVERDRACHT §4](https://github.com/FidelDworp/zarlardinge-home-automation/blob/main/docs/ZARLAR_OVERDRACHT.md)): voorbeeld = Vakantiehuizen (`gas_url` + loginterval in `/settings`, eigen HTTPS-post). Voor ROOM: `room_script_url` en loginterval in `/settings`; het bewegingsvenster (`mov_window`, nu standaard 60 s) **valt samen met het loginterval** → `w`/`x` = triggers per interval (FiDel wil hetzelfde principe als ACCESS: per 10 min). Het bestaande Apps Script (v1.6a, verwacht `{"room":…, …/json}`) kan blijven. Nu logt het Dashboard ROOM om de 5 min (5 × poll-minuten): bij omschakelen de ROOM-URL in het Dashboard leegmaken, anders dubbele rijen. Eerst nagaan: heap met HTTPS-post.
 
 ## 5. Referentie uit de Sheet (25/11, room80)
 
