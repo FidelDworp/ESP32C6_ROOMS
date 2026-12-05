@@ -1,8 +1,10 @@
 // ============================================================
-// ROOM CONTROLLER DATA LOGGER - Google Apps Script v1.9
+// ROOM CONTROLLER DATA LOGGER - Google Apps Script v1.10
 // Ontvangt JSON-push van de Zarlar Dashboard (room controllers)
 // en logt naar Google Sheet, tabblad "Data" — één tabblad voor alle kamers.
 //
+// v1.10 (5dec26): twee kolommen na "Bed": "Vermogen (W)" (pw) en "Verbruik (kWh)" (kwh, 2 decimalen), van ROOM v3.20.
+//   herschikKolommen_ voegt ze in bij de eerste post; de kolommen erna schuiven op met hun data.
 // v1.9 (5dec26): "Pixel mode" (u) als tekst: apostrof ervoor, zodat de nullen vooraan blijven ("000000" i.p.v. 0).
 // v1.8 (5dec26): kolommen in groepsvolgorde (identiteit · temperaturen · vocht/lucht · verwarming · licht/beweging ·
 //   verlichting · in/uitgangen · diagnose), zoals /json van ROOM v3.17. herschikKolommen_ verplaatst de bestaande
@@ -80,18 +82,20 @@ const COLUMNS = [   // v1.8: groepsvolgorde, zelfde als /json van ROOM v3.17
   ["G",             "r",    "num0"],   // AG
   ["B",             "s",    "num0"],   // AH
   ["Bed",           "p",    "num0"],   // AI
+  ["Vermogen (W)",  "pw",   "leeg"],   // AJ  v1.10
+  ["Verbruik (kWh)","kwh",  "kwh"],    // AK  v1.10: afgerond op 2 decimalen
   // algemene in- en uitgangen
-  ["GP1",           "ap",   "leeg"],   // AJ
-  ["GP2",           "aq",   "leeg"],   // AK
-  ["GP3 (V)",       "ar",   "leeg"],   // AL
-  ["GP4",           "as",   "leeg"],   // AM
+  ["GP1",           "ap",   "leeg"],   // AL
+  ["GP2",           "aq",   "leeg"],   // AM
+  ["GP3 (V)",       "ar",   "leeg"],   // AN
+  ["GP4",           "as",   "leeg"],   // AO
   // diagnose
-  ["RSSI (dBm)",    "ac",   "num0"],   // AN
-  ["Mem (%)",       "ad",   "num0"],   // AO
-  ["Heap block",    "ae",   "num0"],   // AP
-  ["Heap min",      "af",   "num0"],   // AQ
+  ["RSSI (dBm)",    "ac",   "num0"],   // AP
+  ["Mem (%)",       "ad",   "num0"],   // AQ
+  ["Heap block",    "ae",   "num0"],   // AR
+  ["Heap min",      "af",   "num0"],   // AS
 ];
-const NCOLS = COLUMNS.length;  // 43
+const NCOLS = COLUMNS.length;  // 45 (v1.10)
 
 
 // ============================================================
@@ -114,6 +118,7 @@ function doPost(e) {
       if (key === "u")    return "'" + (data.u || "0");    // v1.9: apostrof = tekst (onzichtbaar), nullen blijven
       const v = data[key];
       if (v === undefined || v === null || v === "") return (kind === "num0") ? 0 : "";
+      if (kind === "kwh") return Math.round(Number(v) * 100) / 100;   // v1.10: 2 decimalen
       return v;
     });
 
@@ -288,7 +293,7 @@ function setupHeaders_() {
        .setHorizontalAlignment("center");
   setRoomDropdown_(sheet, JSON.parse(PropertiesService.getDocumentProperties().getProperty("rooms") || "[]"));
   keuze.setValue("ALL");
-  sheet.getRange("D1").setValue("ROOM CONTROLLER DATA LOGGER v1.9  |  " + ss.getUrl())
+  sheet.getRange("D1").setValue("ROOM CONTROLLER DATA LOGGER v1.10  |  " + ss.getUrl())
        .setFontStyle("italic").setHorizontalAlignment("left");
   sheet.setRowHeight(1, 24);
 
@@ -355,7 +360,7 @@ function herschikKolommen_(sheet) {
     sheet.getRange("D1").setValue(titel);
     const keuze = String(sheet.getRange(FILTER_CELL).getValue() || "ALL");
     applyRoomFilter_(sheet, keuze);       // filter terug zoals hij was
-    Logger.log("Kolommen herschikt naar v1.8" + (nieuw.length ? " (nieuw: " + nieuw.join(", ") + ")" : ""));
+    Logger.log("Kolommen herschikt" + (nieuw.length ? " (nieuw: " + nieuw.join(", ") + ")" : ""));
   } finally {
     lock.releaseLock();
   }

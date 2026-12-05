@@ -6,7 +6,8 @@ Samengevat. Elke versie in detail: de git-geschiedenis van de repo. Versienummer
 
 | Versie | Datum | Wat |
 |---|---|---|
-| **v3.19** | 5/12/2026 | Vermogen live op `/advanced` via nieuw adres `/watt` (elke 3 s); geen `/json`-wijziging |
+| **v3.20** | 5/12/2026 | **kWh-teller** per lamp en totaal (NVS om het kwartier en vóór een herstart, knop "Op 0"); `/json` `pw` en `kwh` |
+| v3.19 | 5/12 | Vermogen live op `/advanced` via nieuw adres `/watt` (elke 3 s); geen `/json`-wijziging |
 | v3.18 | 5/12 | **Vermogen per lamp:** W per pixel en voor de strook in `/settings` (NVS `px_watt`, ook in de config-export); `/advanced` toont vermogen nu per lamp en het totaal |
 | v3.17 | 5/12 | **`/json` in groepsvolgorde** (identiteit · temperaturen · vocht/lucht · verwarming · licht/beweging · verlichting · in/uitgangen · diagnose); zelfde 38 sleutels en waarden |
 | v3.16 | 5/12 | **`/advanced` geordend** (zoals VAKANTIEHUIZEN v1.18b): Verwarming en ventilatie · Verlichting · **Metingen** (één tabel Temp/Vocht/CO₂/Status) · Licht en beweging (MOV met triggers/min) · Controller |
@@ -33,7 +34,8 @@ Samengevat. Elke versie in detail: de git-geschiedenis van de repo. Versienummer
 
 | Versie | Datum | Wat |
 |---|---|---|
-| **v1.9** | 5/12/2026 | "Pixel mode" (`u`) als tekst (apostrof ervoor): de nullen vooraan blijven |
+| **v1.10** | 5/12/2026 | Kolommen "Vermogen (W)" en "Verbruik (kWh)" na "Bed" (45 kolommen) |
+| v1.9 | 5/12 | "Pixel mode" (`u`) als tekst (apostrof ervoor): de nullen vooraan blijven |
 | v1.8 | 5/12 | **Kolommen in groepsvolgorde**, zoals `/json` v3.17; `herschikKolommen_` verplaatst de bestaande kolommen met hun data (eerste post of Installeren / herstellen); A–C en de filter blijven |
 | v1.7 | 5/12 | Menu **"Rooms"** in de Sheet (zoals VAKANTIEHUIZEN v1.6): Installeren / herstellen · Kamerlijst herbouwen, met melding rechtsonder; `archiveerEnNieuweKoppen` weg, `setupHeaders` intern; kop ingekort |
 | v1.6a | 28/11 | Kamerfilter begint op rij 1 (zwarte balk): de filterknopjes staan niet meer in de kolomkoppen (zoals VAKANTIEHUIZEN v1.3b). Criterium = formule "koprij of gekozen kamer" |

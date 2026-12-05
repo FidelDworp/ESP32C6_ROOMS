@@ -1,4 +1,4 @@
-// ESP32-C6 ROOM v3.19 — 5 dec 2026 — zonder Matter
+// ESP32-C6 ROOM v3.20 — 5 dec 2026 — zonder Matter
 // Zarlar thuisautomatisering — Room controller, één sketch voor alle kamers (verschillen = /settings, NVS)
 // Filip Delannoy — Zarlardinge (BE) — repo FidelDworp/ESP32C6_ROOMS
 //
@@ -6,6 +6,9 @@
 //   schetsmap (Custom: nvs 20 KB, otadata 8 KB, app0/app1 6 MB, spiffs ~4 MB). Seriële monitor en eerste flash via de
 //   USB-C-poort "UART" (115200 baud); de poort "USB" (IO12/IO13) wordt niet gebruikt. Daarna alles via OTA (/update).
 //
+// v3.20 (5dec26):  kWh-teller (zoals VAKANTIEHUIZEN v1.19): elke s W × tijd per lamp opgeteld; NVS (kwh_px, kwh_rst) om
+//                 het kwartier en vóór elke geplande herstart; knop "Op 0" op /advanced (datum van de browser).
+//                 /json: nieuwe sleutels pw (W nu, totaal) en kwh (sinds reset), na p. /watt: "W;kWh" per lamp.
 // v3.19 (5dec26):  vermogen live op /advanced: nieuw adres /watt ("W0,W1,…|totaal", lege waarde = geen W ingevuld),
 //                 elke 3 s opgehaald samen met /json. Geen /json-wijziging.
 // v3.18 (5dec26):  vermogen per lamp: /settings "W" per pixel (bij vol aan) en voor de effectstrook (vol wit), NVS-blob
@@ -71,6 +74,8 @@ const CfgLabel CFG_LABELS[] = {
   {"px_modes",        "Pixelmodi (per pixel 0 manueel, 1 MOV1, 2 MOV2, 3 nachtlampje)", 's', 's'},
   {"px_cols",         "Pixelkleuren (per pixel: aan + R G B, hex)", 's', 'h'},
   {"px_watt",         "Vermogen per lamp bij vol aan (0,1 W per pixel, laatste = strook, hex)", 's', 'h'},   // v3.18
+  {"kwh_px",          "Teller: verbruik per lamp (Wh als float, hex) - niet teruggezet", 's', '-'},   // v3.20
+  {"kwh_rst",         "Teller: laatste reset (s sinds 1970, tijd van de browser) - niet teruggezet", 's', '-'},
   {"co2_en",          "SCD41 (CO2) aanwezig (1 = ja)", 's', 'b'},
   {"mov2_en",         "MOV2 aanwezig (1 = ja)", 's', 'b'},
   {"tstat_en",        "Hardware-thermostaat aanwezig (1 = ja)", 's', 'b'},
@@ -143,7 +148,7 @@ void releaseUsbPins() {
   usb_serial_jtag_ll_phy_enable_pad(false);
 }
 
-#define ROOM_VERSION "v3.19"  // v3.2: enige plaats met het versienummer
+#define ROOM_VERSION "v3.20"  // v3.2: enige plaats met het versienummer
 
 // v3.2: reden van de laatste herstart, leesbaar
 esp_reset_reason_t boot_reason = ESP_RST_UNKNOWN;
@@ -591,6 +596,12 @@ unsigned long ds_conv_ms = 0;
 bool pixel_on[30] = {false}; // Voor alle pixels
 bool pixel_user_on[30] = {false};   // Manuele intentie (persistent)
 uint16_t px_watt[31] = {0};         // v3.18: vermogen bij vol aan, in 0,1 W; [30] = effectstrook (vol wit)
+// v3.20: kWh-teller — Wh per lamp ([30] = strook), bewaard om het kwartier en vóór een geplande herstart
+float   kwh_wh[31] = {0};
+long    kwh_reset_t = 0;              // lokale tijd (s sinds 1970) van de laatste reset, van de browser; 0 = onbekend
+volatile long kwh_reset_req = -1;     // gevraagd door /kwh_reset (waarde = tijd van de browser)
+unsigned long kwh_last_ms = 0, kwh_save_ms = 0;
+#define KWH_SAVE_MS (15UL * 60000UL)
 
 
 uint8_t currR[30], currG[30], currB[30];
@@ -766,6 +777,7 @@ void loadPixelModes() {
   }
   memset(px_watt, 0, sizeof(px_watt));   // v3.18
   if (preferences.getBytesLength("px_watt") == sizeof(px_watt)) preferences.getBytes("px_watt", px_watt, sizeof(px_watt));
+  kwhLoad();   // v3.20
   uint8_t buf[120];
   if (preferences.getBytesLength("px_cols") == sizeof(buf) && preferences.getBytes("px_cols", buf, sizeof(buf)) == sizeof(buf)) {
     for (int i = 0; i < 30; i++) {
@@ -813,6 +825,39 @@ float pxWattNow(int i) {
   return px_watt[i] / 10.0f * max(max(currR[i], currG[i]), currB[i]) / 255.0f;
 }
 float pxWattMax(int i) { return (inFx(i) ? px_watt[30] : (i >= 0 && i < 30 ? px_watt[i] : 0)) / 10.0f; }
+// v3.20: kWh-teller
+int  kwhSlot(int i) { return inFx(i) ? 30 : i; }   // strook altijd in vak 30
+float kwhTotal() { double t = 0; for (int i = 0; i < 31; i++) t += kwh_wh[i]; return (float)(t / 1000.0); }
+float pwTotal() { float t = 0; for (int i = 0; i < pixels_num + (hasFx() ? 1 : 0); i++) if (pxWattMax(i) > 0) t += pxWattNow(i); return t; }
+void kwhSave() {
+  preferences.putBytes("kwh_px", kwh_wh, sizeof(kwh_wh));
+  Serial.printf("[KWH] bewaard: %.3f kWh\n", kwhTotal());
+}
+void kwhLoad() {
+  memset(kwh_wh, 0, sizeof(kwh_wh));
+  if (preferences.getBytesLength("kwh_px") == sizeof(kwh_wh)) preferences.getBytes("kwh_px", kwh_wh, sizeof(kwh_wh));
+  for (int i = 0; i < 31; i++) if (isnan(kwh_wh[i]) || kwh_wh[i] < 0) kwh_wh[i] = 0;
+  kwh_reset_t = preferences.getLong("kwh_rst", 0);
+}
+void kwhTick() {
+  unsigned long now = millis();
+  if (kwh_last_ms == 0) { kwh_last_ms = now; kwh_save_ms = now; }
+  if (kwh_reset_req >= 0) {
+    kwh_reset_t = kwh_reset_req; kwh_reset_req = -1;
+    memset(kwh_wh, 0, sizeof(kwh_wh));
+    preferences.putLong("kwh_rst", kwh_reset_t);
+    kwhSave();
+    Serial.println("[KWH] teller op 0");
+  }
+  unsigned long dt = now - kwh_last_ms;
+  if (dt >= 1000UL) {
+    float h = dt / 3600000.0f;
+    for (int i = 0; i < pixels_num + (hasFx() ? 1 : 0); i++)
+      if (pxWattMax(i) > 0) kwh_wh[kwhSlot(i)] += pxWattNow(i) * h;
+    kwh_last_ms = now;
+  }
+  if (now - kwh_save_ms >= KWH_SAVE_MS) { kwh_save_ms = now; kwhSave(); }
+}
 // v3.8b: effectstrook
 bool hasFx() { return fx.len > 0; }
 bool inFx(int i) { return hasFx() && i == FXI; }   // index van de strook als lamp
@@ -1267,6 +1312,8 @@ const char* getJSON() {
     "\"u\":\"%s\","                                 // per lamp: 1 = altijd aan / handmatig
     "\"q\":%d,\"r\":%d,\"s\":%d,"                   // kamerkleur RGB
     "\"p\":%d,"                                     // bed (0/1)
+    "\"pw\":%.1f,"                                  // v3.20: vermogen nu (W, alle lampen met W)
+    "\"kwh\":%.3f,"                                 // v3.20: verbruik sinds de laatste reset (kWh)
     // algemene in- en uitgangen
     "\"ar\":%s,"                                    // Generic ADC GP3 (V of null)
     // diagnose
@@ -1283,6 +1330,7 @@ const char* getJSON() {
     heating_setpoint, eff_setpoint, heating_on, tstat_on, home_mode,
     light_ldr, night, mov1_triggers, mov2_triggers, mov1_light, mov2_light,
     pixel_on_str, pixel_mode_str, (int)neo_r, (int)neo_g, (int)neo_b, bed,
+    pwTotal(), kwhTotal(),
     ar_buf,
     (int)WiFi.RSSI(),
     (int)((ESP.getFreeHeap() * 100) / ESP.getHeapSize()),
@@ -2174,9 +2222,9 @@ void setup() {
         snprintf(pxh, sizeof(pxh), "#%02x%02x%02x", cr, cg, cb); }   // v3.8a, v3.8b
       snprintf(dotSpan, sizeof(dotSpan), "<span class='dot' style='background:%s'></span>",
                pixel_on[i] ? pxh : "#bbb");
-      char wtxt[48] = "";   // v3.18: vermogen nu
+      char wtxt[80] = "";   // v3.18: vermogen nu
       if (pxWattMax(i) > 0) { float wn = pxWattNow(i); w_tot += wn; w_max += pxWattMax(i);
-        snprintf(wtxt, sizeof(wtxt), "<br><small id=\"pw%d\">%.1f W</small>", i, wn); }
+        snprintf(wtxt, sizeof(wtxt), "<br><small id=\"pw%d\">%.1f W &middot; %.2f kWh</small>", i, wn, kwh_wh[kwhSlot(i)] / 1000.0f); }
       p->printf("<tr data-px=\"%d\" data-c=\"%s\" data-m=\"%s\"><td class=\"label\">%s <small style=\"font-weight:normal;color:#888\">(%s)</small></td><td class=\"value\">%s%s</td>"
         "<td class=\"control\"><form action=\"%s\" method=\"get\" onsubmit=\"event.preventDefault();submitAjax(this);\"><label class=\"switch\">"
         "<input type=\"checkbox\" %s onchange=\"submitAjax(this.form);\"><span class=\"slider-switch\"></span></label></form></td></tr>",
@@ -2202,6 +2250,14 @@ void setup() {
     if (w_max > 0)   // v3.18: totaal (enkel lampen met een ingevuld vermogen); vernieuwt bij herladen
       p->printf("<tr><td class=\"label\"><b>Vermogen nu</b></td><td class=\"value\"><b id=\"pwt\">%.1f W</b></td>"
         "<td class=\"control\" style=\"font-size:12px;\">van max. %.0f W</td></tr>", w_tot, w_max);
+    if (w_max > 0) {   // v3.20: kWh-teller met datum van de laatste reset en knop "Op 0"
+      char since[24] = "onbekend";
+      if (kwh_reset_t > 0) { time_t tt = (time_t)kwh_reset_t; struct tm tmv; gmtime_r(&tt, &tmv);
+        snprintf(since, sizeof(since), "%d/%d/%d", tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900); }
+      p->printf("<tr><td class=\"label\"><b>Verbruik</b></td><td class=\"value\"><b id=\"kwht\">%.2f kWh</b></td>"
+        "<td class=\"control\" style=\"font-size:12px;\">sinds %s <button type=\"button\" onclick=\"kwhReset()\" style=\"margin-left:6px;\">Op 0</button></td></tr>",
+        kwhTotal(), since);
+    }
     p->print(F("</table>"));
 
     // v3.16: METINGEN — één tabel, vaste kolommen Temp · Vocht · CO2 · Status (zoals VAKANTIEHUIZEN v1.18b).
@@ -2400,13 +2456,18 @@ void setup() {
         "c.innerHTML=ok(v)?v.toFixed(1)+' \u00b0C':'<b style=\"color:#c00\">ontbreekt</b>';});"
       // v3.19: vermogen per lamp en totaal via /watt
       "if(document.getElementById('pwt'))fetch('/watt?'+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(function(t){"
-        "var d=t.split('|'),w=d[0].split(',');w.forEach(function(v,i){var e=document.getElementById('pw'+i);if(e&&v!=='')e.textContent=v+' W';});"
-        "var e=document.getElementById('pwt');if(e&&d[1]!==undefined)e.textContent=d[1]+' W';}).catch(function(){});"
+        "var d=t.split('|'),w=d[0].split(',');w.forEach(function(v,i){var e=document.getElementById('pw'+i);"
+        "if(e&&v!==''){var q=v.split(';');e.innerHTML=q[0]+' W &middot; '+q[1]+' kWh';}});"
+        "var e=document.getElementById('pwt');if(e&&d[1]!==undefined)e.textContent=d[1]+' W';"
+        "var k=document.getElementById('kwht');if(k&&d[2]!==undefined)k.textContent=d[2]+' kWh';}).catch(function(){});"
       "const homeT=document.querySelector('td.control form[action=\"/toggle_home\"] input');"
       "if(homeT) homeT.checked=(data.v==1);"
       // v2.16: uptime opslaan voor updateClock(), header update zit in updateClock()
       "lastUptime=data.a;"
       "}).catch(e=>console.error(e));}"
+      "function kwhReset(){if(!confirm('Teller op 0 zetten?'))return;"   // v3.20: lokale tijd van de browser
+        "var t=Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/1000);"
+        "fetch('/kwh_reset?t='+t).then(function(){setTimeout(function(){location.reload();},1500);});}"
       "function fxApply(f){var q=new URLSearchParams(new FormData(f)).toString();"   // v3.11: strook live
         "fetch('/set_fx?'+q,{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){"
         "document.getElementById('fxok').textContent=(t=='OK'?'\u2713':t);if(t=='OK')setTimeout(function(){location.reload();},1200);});return false;}"
@@ -2559,15 +2620,23 @@ function wacht(){
     request->send(p);
   });
 
-  // v3.19: vermogen nu per lamp en totaal, voor /advanced ("6.0,,1.2|7.2"; leeg = geen W ingevuld)
+  // v3.19: vermogen nu per lamp en totaal, voor /advanced; v3.20: "W;kWh" per lamp, dan |W totaal|kWh totaal
+  // bv. "6.0;0.12,,1.2;0.03|7.2|0.15" (leeg = geen W ingevuld)
+
+  // v3.20: kWh-teller op 0; t = lokale tijd van de browser (s sinds 1970), voor de datum "sinds …"
+  server.on("/kwh_reset", HTTP_GET, [](AsyncWebServerRequest *request) {
+    long t = request->hasArg("t") ? request->arg("t").toInt() : 0;
+    kwh_reset_req = t > 0 ? t : 0;
+    request->send(200, "text/plain", "OK");
+  });
   server.on("/watt", HTTP_GET, [](AsyncWebServerRequest *request) {
     char b[400]; int n = 0; float tot = 0;
     int nl = pixels_num + (hasFx() ? 1 : 0);
     for (int i = 0; i < nl && n < (int)sizeof(b) - 24; i++) {
       if (i) b[n++] = ',';
-      if (pxWattMax(i) > 0) { float w = pxWattNow(i); tot += w; n += snprintf(b + n, sizeof(b) - n, "%.1f", w); }
+      if (pxWattMax(i) > 0) { float w = pxWattNow(i); tot += w; n += snprintf(b + n, sizeof(b) - n, "%.1f;%.2f", w, kwh_wh[kwhSlot(i)] / 1000.0f); }
     }
-    snprintf(b + n, sizeof(b) - n, "|%.1f", tot);
+    snprintf(b + n, sizeof(b) - n, "|%.1f|%.2f", tot, kwhTotal());
     request->send(200, "text/plain", b);
   });
 
@@ -3465,6 +3534,7 @@ void loop() {
       }
       if (millis() - wifi_lost_since >= WIFI_RESTART_MS && WiFi.softAPgetStationNum() == 0) {
         Serial.println("[WiFi] 15 min zonder verbinding → herstart");
+        kwhSave();   // v3.20
         crumbL(CL_WIFILOST);
         crumbW(CW_NONE);
         Serial.flush();
@@ -3634,9 +3704,12 @@ void loop() {
     Serial.printf("[RESCAN] DS18B20: %d sensor(s) gevonden\n", ds_count);
   }
 
+  kwhTick();   // v3.20
+
   // v3.5.1: geplande herstart (na geslaagde OTA of /reboot)
   if (restart_at && (long)(millis() - restart_at) >= 0) {
     if (restart_cause) crumbW(restart_cause);   // v3.5.2: echte oorzaak in de herstartgeschiedenis
+    kwhSave();                                  // v3.20
     Serial.println("[RESTART] Geplande herstart");
     Serial.flush();
     ESP.restart();
@@ -3645,6 +3718,7 @@ void loop() {
   // v3.4.5: NVS opruimen op vraag, daarna herstart
   if (nvs_cleanup_requested) {
     nvs_cleanup_requested = false;
+    kwhSave();   // v3.20
     crumbL(CL_NVS);
     nvsCleanup();
     delay(500);
