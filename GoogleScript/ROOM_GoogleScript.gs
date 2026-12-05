@@ -1,34 +1,14 @@
 // ============================================================
-// ROOM CONTROLLER DATA LOGGER - Google Apps Script v1.6a
+// ROOM CONTROLLER DATA LOGGER - Google Apps Script v1.7
 // Ontvangt JSON-push van de Zarlar Dashboard (room controllers)
 // en logt naar Google Sheet, tabblad "Data" — één tabblad voor alle kamers.
 //
-// v1.6a (28nov26): de kamerfilter begint op rij 1 (zwarte balk) i.p.v. rij 2, zodat de filterknopjes niet
-//   meer in de kolomkoppen staan (zoals VAKANTIEHUIZEN v1.3b). Criterium = formule "koprij OF gekozen kamer",
-//   zodat rij 2 altijd zichtbaar blijft. Kolommen ongewijzigd: geen archivering nodig; na "Nieuwe versie"
-//   in C1 opnieuw een kamer kiezen.
-// v1.6 (20nov26):
-//   - Nieuwe kolomindeling (43 kolommen). A–M ongewijzigd (grafiek "CO2" blijft werken).
-//     Eruit: Stof (l), Zon (n), Beam waarde/alert (aa, ab).
-//     Erbij: Tds4–Tds6 (aj, an, ao), Eff. setpoint (ak), SCD temp/vocht (al, am),
-//     GP1–GP4 (ap, aq, ar = volt, as).
-//   - Eén kolomlijst (COLUMNS) voor koppen én rijen: nooit meer verschuiven.
-//   - Ontbrekende of null-waarden worden een LEGE cel (niet 0) voor metingen
-//     (temperaturen, vocht, SCD, GP): geen duik naar nul in grafieken.
-//     ROOM v3.5 stuurt null voor een ongeldige DHT22/DS18B20-meting.
-//   - Schrijft altijd naar het tabblad "Data" (niet het actieve tabblad).
-//   - MAX_ROWS 20000 (±35 dagen voor 2 rooms om de 5 minuten).
-//   - Kamerfilter: keuzelijst in C1 (ALL + alle rooms). onEdit zet een filter op
-//     kolom C; doPost voegt nieuwe rooms toe aan de lijst en past het filter toe
-//     op nieuwe rijen. Titel van rij 1 staat nu in D1.
-//   - archiveerEnNieuweKoppen(): eenmalig — kopieert "Data" naar "Archief v1.5",
-//     maakt "Data" leeg en zet de nieuwe koppen + keuzelijst.
+// v1.7 (5dec26): menu "Rooms" in de Sheet (zoals VAKANTIEHUIZEN v1.6): Installeren / herstellen ·
+//   Kamerlijst herbouwen. Melding rechtsonder. archiveerEnNieuweKoppen weg (eenmalig voor v1.6);
+//   setupHeaders intern (setupHeaders_). Loggen, kolommen en filter ongewijzigd.
+// v1.6a (28nov26): kamerfilter begint op rij 1 (filterknopjes niet in de kolomkoppen).
 //
-// v1.5 (18mar26): 2 bevroren rijen (titel+URL, kolomtitels), HEADER_ROWS = 2
-// v1.4 (15mar26): headers 10pt wit op zwart, MAX_ROWS
-// v1.3 (15mar26): volledig schema a..ak, 37 kolommen
-// v1.2 (14mar26): P= prefix pixel string
-// v1.1 (14mar26): JSON-keys hernummerd naar schema v2.5
+// Alle versies: docs/VERSIEGESCHIEDENIS.md in de repo ESP32C6_ROOMS.
 //
 // ⚠️  DEPLOYMENT INSTRUCTIE (BELANGRIJK):
 //   Gebruik bij elke update: "Implementeren" → "Implementaties beheren"
@@ -42,7 +22,6 @@
 // ⚙️  CONFIGURATIE — pas hier aan zonder de rest aan te raken
 // ============================================================
 const SHEET_NAME   = "Data";          // tabblad waar gelogd wordt
-const ARCHIVE_NAME = "Archief v1.5";  // tabblad voor de oude rijen (archiveerEnNieuweKoppen)
 const MAX_ROWS     = 20000;           // maximum aantal datarijen (excl. koppen)
 const HEADER_ROWS  = 2;               // rij 1 = keuzelijst (C1) + titel (D1), rij 2 = kolomtitels
 const FILTER_CELL  = "C1";            // keuzelijst kamerfilter (boven de kolom "Kamer")
@@ -212,44 +191,64 @@ function setRoomDropdown_(sheet, rooms) {
 
 
 // ============================================================
-// EENMALIG BIJ DE OVERSTAP NAAR v1.6 — Uitvoeren → archiveerEnNieuweKoppen
+// MENU "Rooms" — verschijnt bij het openen van de Sheet (simple trigger)
 // ============================================================
-function archiveerEnNieuweKoppen() {
-  const ss    = SpreadsheetApp.getActiveSpreadsheet();
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu("Rooms")
+    .addItem("Installeren / herstellen", "installeren")
+    .addItem("Kamerlijst herbouwen", "kamerlijstHerbouwen")
+    .addToUi();
+}
+
+function melding_(tekst) {
+  Logger.log(tekst);
+  try { SpreadsheetApp.getActiveSpreadsheet().toast(tekst, "Rooms", 8); } catch (e) {}
+}
+
+// Installeren / herstellen: koppen en opmaak (rij 1 en 2), kamerlijst, filter op ALL.
+// De data blijft staan. Veilig om opnieuw uit te voeren.
+function installeren() {
   const sheet = getDataSheet_();
+  setupHeaders_();
+  const n = bouwKamerlijst_(sheet);
+  applyRoomFilter_(sheet, "ALL");
+  melding_("Koppen en opmaak hersteld (" + NCOLS + " kolommen), kamerlijst: " + n + " kamers, filter: ALL.");
+}
 
-  // 1. Kopie van het hele tabblad als archief (oude kolomindeling blijft leesbaar)
-  if (sheet.getFilter()) sheet.getFilter().remove();
-  let naam = ARCHIVE_NAME;
-  if (ss.getSheetByName(naam)) {
-    naam = ARCHIVE_NAME + " " + Utilities.formatDate(new Date(), "Europe/Brussels", "yyyy-MM-dd HH:mm");
-  }
-  const archief = sheet.copyTo(ss).setName(naam);
-  ss.setActiveSheet(archief);
-  ss.moveActiveSheet(ss.getNumSheets());   // archief achteraan
-  Logger.log("Archief gemaakt: " + naam + " (" + (sheet.getLastRow() - HEADER_ROWS) + " rijen)");
+// Kamerlijst herbouwen: alle kamernamen uit kolom C opnieuw in de keuzelijst van C1.
+function kamerlijstHerbouwen() {
+  const sheet = getDataSheet_();
+  const n = bouwKamerlijst_(sheet);
+  melding_("Kamerlijst herbouwd: " + n + " kamers.");
+}
 
-  // 2. "Data" leegmaken: alle datarijen weg, één lege rij laten staan
-  const maxRows = sheet.getMaxRows();
-  if (maxRows > HEADER_ROWS) {
-    sheet.getRange(HEADER_ROWS + 1, 1, maxRows - HEADER_ROWS, sheet.getMaxColumns()).clear();
+function bouwKamerlijst_(sheet) {
+  const last = sheet.getLastRow();
+  const set = {};
+  if (last > HEADER_ROWS) {
+    sheet.getRange(HEADER_ROWS + 1, ROOM_COL, last - HEADER_ROWS, 1).getValues().forEach(function (r) {
+      const v = String(r[0] || "").trim();
+      if (v && v !== "?") set[v] = true;
+    });
   }
-  if (maxRows > HEADER_ROWS + 1) {
-    sheet.deleteRows(HEADER_ROWS + 2, maxRows - HEADER_ROWS - 1);
+  const rooms = Object.keys(set).sort();
+  PropertiesService.getDocumentProperties().setProperty("rooms", JSON.stringify(rooms));
+  const cell = sheet.getRange(FILTER_CELL);
+  const keuze = String(cell.getValue() || "ALL");
+  if (keuze !== "ALL" && rooms.indexOf(keuze) === -1) {   // gekozen kamer bestaat niet meer
+    cell.setDataValidation(null);
+    cell.setValue("ALL");
+    applyRoomFilter_(sheet, "ALL");
   }
-
-  // 3. Nieuwe koppen + keuzelijst; lijst van rooms opnieuw opbouwen bij de eerste logregels
-  PropertiesService.getDocumentProperties().deleteProperty("rooms");
-  setupHeaders();
-  ss.setActiveSheet(sheet);
-  Logger.log("Data leeggemaakt en nieuwe koppen v1.6 gezet.");
+  setRoomDropdown_(sheet, rooms);
+  return rooms.length;
 }
 
 
 // ============================================================
-// KOPPEN — wordt door archiveerEnNieuweKoppen aangeroepen; mag ook apart
+// KOPPEN — via het menu (Installeren / herstellen)
 // ============================================================
-function setupHeaders() {
+function setupHeaders_() {
   const ss    = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = getDataSheet_();
 
@@ -272,7 +271,7 @@ function setupHeaders() {
        .setHorizontalAlignment("center");
   setRoomDropdown_(sheet, JSON.parse(PropertiesService.getDocumentProperties().getProperty("rooms") || "[]"));
   keuze.setValue("ALL");
-  sheet.getRange("D1").setValue("ROOM CONTROLLER DATA LOGGER v1.6a  |  " + ss.getUrl())
+  sheet.getRange("D1").setValue("ROOM CONTROLLER DATA LOGGER v1.7  |  " + ss.getUrl())
        .setFontStyle("italic").setHorizontalAlignment("left");
   sheet.setRowHeight(1, 24);
 
@@ -292,7 +291,6 @@ function setupHeaders() {
 
   sheet.setFrozenRows(HEADER_ROWS);
   sheet.setFrozenColumns(1);
-  Logger.log("Koppen v1.6 gezet: " + NCOLS + " kolommen.");
 }
 
 

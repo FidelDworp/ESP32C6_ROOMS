@@ -52,6 +52,6 @@ Systeembreed: [`ZARLAR_OVERDRACHT.md`](https://github.com/FidelDworp/Zarlardinge
 |---|---|
 | `ESP32_C6_ROOM/` | sketch (`.ino`, versie in `ROOM_VERSION`), `landing.h` (landingspagina), `partitions.csv` (16 MB); rechtstreeks te openen in de Arduino IDE |
 | `bin/` | firmware: laatste versie + terugval, `…_VOLLEDIG.bin` voor een nieuw bord, en per room het laatste **configbestand** (`<kamer>_config_<datum>.json`) |
-| `GoogleScript/ROOM_GoogleScript.gs` | Apps Script **v1.6a** voor de Sheet "R-ROOMS Log" |
+| `GoogleScript/ROOM_GoogleScript.gs` | Apps Script **v1.7** voor de Sheet "R-ROOMS Log" |
 | `tools/gen_protos.py` | hulpje om in de Claude-sessie te compileren (zie [TECHNIEK §1](docs/TECHNIEK.md#1-compileren-en-flashen)) |
 | `docs/` | documentatie (tabel hierboven) |

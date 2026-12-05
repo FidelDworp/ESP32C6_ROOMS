@@ -30,6 +30,7 @@ Samengevat. Elke versie in detail: de git-geschiedenis van de repo. Versienummer
 
 | Versie | Datum | Wat |
 |---|---|---|
-| **v1.6a** | 28/11/2026 | Kamerfilter begint op rij 1 (zwarte balk): de filterknopjes staan niet meer in de kolomkoppen (zoals VAKANTIEHUIZEN v1.3b). Criterium = formule "koprij of gekozen kamer" |
+| **v1.7** | 5/12/2026 | Menu **"Rooms"** in de Sheet (zoals VAKANTIEHUIZEN v1.6): Installeren / herstellen · Kamerlijst herbouwen, met melding rechtsonder; `archiveerEnNieuweKoppen` weg, `setupHeaders` intern; kop ingekort |
+| v1.6a | 28/11 | Kamerfilter begint op rij 1 (zwarte balk): de filterknopjes staan niet meer in de kolomkoppen (zoals VAKANTIEHUIZEN v1.3b). Criterium = formule "koprij of gekozen kamer" |
 | v1.6 | 20/11 | 43 kolommen uit één lijst (stof, zon en lichtstraal weg; DS 4–6, `ak`, SCD41, GP1–GP4 erbij), `null` = lege cel, altijd naar tabblad "Data", kamerfilter in C1, `archiveerEnNieuweKoppen()` (oude rijen naar "Archief v1.5") |
 | v1.1–v1.5 | maart 2026 | Schema a..ak (37 kolommen), `P=`-pixelstring, opmaak koppen, 2 bevroren rijen |
