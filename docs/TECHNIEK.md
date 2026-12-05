@@ -12,7 +12,7 @@ Gemeenschappelijk voor alle rooms. Wat er in een room zit (pinnen, opties): [ROO
 
 **Van op afstand** (Mac via mobiele data + Tailscale; **niet** via de wifi in Nieuwpoort, die gebruikt ook 192.168.0.x):
 ```
-curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP32C6_ROOMS/main/bin/ESP32_C6_ROOM_v3.15.ino.bin
+curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP32C6_ROOMS/main/bin/ESP32_C6_ROOM_v3.16.ino.bin
 ls -l ~/Downloads/room.bin
 curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 ```
@@ -28,7 +28,7 @@ curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 | Adres | Voor wie | Inhoud |
 |---|---|---|
 | `/` | iedereen | **Landingspagina:** temperatuur met het echte doel en schuifbalk, 🔥 = verwarming vraagt warmte, een tegel per lamp (beweging: tik = automatisch ↔ altijd aan; nachtlampje: tik = handmatig), kleur, 🛏️ bed-modus, 🏠 thuis/weg |
-| `/advanced` | FiDel | Alle metingen, alle temperatuursensoren, een schakelaar per lamp; onder de strookrij de live strookinstellingen |
+| `/advanced` | FiDel | Van boven naar onder: **Verwarming en ventilatie** (bediening, regeling) · **Verlichting** (schakelaar per lamp; onder de strookrij de live strookinstellingen) · **Metingen** (één tabel Temp/Vocht/CO₂/Status: Regeling, DHT22, SCD41, elke DS18B20, dauwpunt) · **Licht en beweging** (LDR, MOV1/MOV2 met triggers/min, GP3) · **Controller** |
 | `/settings` | FiDel | Instellingen (POST), effectstrook, **Configuratie bewaren**, **Diagnose** (versie, herstarts met laatste stap, geheugen, WiFi, mDNS, SCD41, DHT22, OTA, NVS) |
 | `/update` · `/ver` | FiDel · OTA-pagina | OTA · `versie\|uptime_s` |
 | `/json` | Dashboard, Portal, RPi-bridge | Live-gegevens (§5) |
@@ -56,7 +56,7 @@ curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 - **DHT22** alleen met de eigen uitlezing (`dhtRead22`), nooit de Adafruit-bibliotheek (interrupt-watchdog).
 - **Geplande herstarts** (OTA, /reboot, instellingen) via `restart_at` in `loop()`, met `restart_cause`. Nooit `delay()` of `ESP.restart()` in een webserver-callback.
 - **Lange formulieren via POST** (`/save_settings` aanvaardt GET en POST); een GET-adresregel met veel pixels werd te lang.
-- **/advanced-JavaScript** zoekt rijen op labeltekst, behalve pixelrijen (`data-px`, `data-c`, `data-m`). Een nieuw label mag geen bestaand zoekwoord bevatten (bv. "Dauwpunt", "CO", "Pixel").
+- **/advanced-JavaScript** zoekt rijen op labeltekst, behalve pixelrijen (`data-px`, `data-c`, `data-m`) en de tabel Metingen (`id` `m_…`, DS18B20 via `data-k` = /json-sleutel). Een nieuw label mag geen bestaand zoekwoord bevatten (bv. "Dauwpunt", "CO", "Pixel").
 - **Nieuwe NVS-sleutel:** één regel in `CFG_LABELS` (label, plaats, type voor terugzetten).
 
 ## 5. `/json` (contract)

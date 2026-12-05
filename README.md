@@ -6,11 +6,11 @@ De room-controllers van de Zarlar-thuisautomatisering in Zarlardinge. Elke room 
 
 | Controller | Adres | Stand |
 |---|---|---|
-| **Eetplaats** (room80, testbord met alle sensoren) | `192.168.0.80` · http://eetplaats.local/ | **v3.15** |
+| **Eetplaats** (room80, testbord met alle sensoren) | `192.168.0.80` · http://eetplaats.local/ | **v3.15**, v3.16 klaar |
 | **B&B** | `192.168.0.75` | hardware gebouwd 28/11, opstarten volgens [BANDB](docs/BANDB.md) |
 | Badkamer · Inkom · Keuken · Wasplaats · Zitplaats | `.76` · `.77` · `.78` · `.79` · `.81` | nog op de Photon; overstap volgens [aansluitingen](docs/aansluitingen.md) |
 
-**Firmware:** `bin/ESP32_C6_ROOM_v3.15.ino.bin` (OTA via `http://<ip>/update`), v3.14 als terugval, `…_v3.15_VOLLEDIG.bin` voor een nieuw bord via de browser (**nooit** via OTA; vanaf v3.15 weigert `/update` het).
+**Firmware:** `bin/ESP32_C6_ROOM_v3.16.ino.bin` (OTA via `http://<ip>/update`), v3.15 als terugval, `…_v3.16_VOLLEDIG.bin` voor een nieuw bord via de browser (**nooit** via OTA; vanaf v3.15 weigert `/update` het).
 
 ## Instellingen per room
 

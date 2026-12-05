@@ -1,4 +1,4 @@
-// ESP32-C6 ROOM v3.15 — 5 dec 2026 — zonder Matter
+// ESP32-C6 ROOM v3.16 — 5 dec 2026 — zonder Matter
 // Zarlar thuisautomatisering — Room controller, één sketch voor alle kamers (verschillen = /settings, NVS)
 // Filip Delannoy — Zarlardinge (BE) — repo FidelDworp/ESP32C6_ROOMS
 //
@@ -6,6 +6,10 @@
 //   schetsmap (Custom: nvs 20 KB, otadata 8 KB, app0/app1 6 MB, spiffs ~4 MB). Seriële monitor en eerste flash via de
 //   USB-C-poort "UART" (115200 baud); de poort "USB" (IO12/IO13) wordt niet gebruikt. Daarna alles via OTA (/update).
 //
+// v3.16 (5dec26):  /advanced geordend (zoals VAKANTIEHUIZEN v1.18b): VERWARMING EN VENTILATIE (bediening, regeling) ·
+//                 VERLICHTING · METINGEN (één tabel Temp/Vocht/CO2/Status: Regeling, DHT22, SCD41, elke DS18B20,
+//                 dauwpunt; live via id/data-k) · LICHT EN BEWEGING (LDR, MOV1/MOV2 met triggers/min, GP3) · CONTROLLER.
+//                 Blokken "Alle temperatuursensoren" en "Beweging" vervallen. Geen /json-wijziging.
 // v3.15 (5dec26):  OTA-beveiliging (zoals VAKANTIEHUIZEN v1.18c): /update weigert een bestand met VOLLEDIG, merged,
 //                 bootloader of partitions in de naam, en elk bestand zonder app-beschrijving (byte 0 = 0xE9, byte 32 =
 //                 magic 0xABCD5432). Geweigerd vóór Update.begin: er wordt niets overschreven. Geen /json-wijziging.
@@ -131,7 +135,7 @@ void releaseUsbPins() {
   usb_serial_jtag_ll_phy_enable_pad(false);
 }
 
-#define ROOM_VERSION "v3.15"  // v3.2: enige plaats met het versienummer
+#define ROOM_VERSION "v3.16"  // v3.2: enige plaats met het versienummer
 
 // v3.2: reden van de laatste herstart, leesbaar
 esp_reset_reason_t boot_reason = ESP_RST_UNKNOWN;
@@ -2030,6 +2034,10 @@ void setup() {
       "td.value{background:#e6f0ff;font-size:13px;padding:8px 5px;width:100px;border-bottom:1px solid #ddd;text-align:center;vertical-align:middle;}"
       "td.control{font-size:13px;padding:8px 5px;border-bottom:1px solid #ddd;text-align:right;vertical-align:middle;}"
       ".slider{width:150px;height:28px;}"
+      "table.mt th{color:#369;font-size:12px;text-align:left;padding:6px 5px;border-bottom:2px solid #369;}"   // v3.16
+      "table.mt td{font-size:13px;padding:7px 5px;border-bottom:1px solid #ddd;vertical-align:middle;}"
+      "table.mt td:nth-child(2),table.mt td:nth-child(3),table.mt td:nth-child(4){background:#e6f0ff;text-align:center;white-space:nowrap;}"
+      "table.mt td:first-child{color:#369;}table.mt tr.mreg td{font-weight:bold;}table.mt small{color:#666;font-weight:normal;}"
       ".dot{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:middle;}"
       ".switch{position:relative;display:inline-block;width:50px;height:28px;vertical-align:middle;}"
       ".switch input{opacity:0;width:0;height:0;}"
@@ -2065,46 +2073,16 @@ void setup() {
       "<a href=\"/settings\">Settings</a>"
       "</div>"
       "<div class=\"main\">"
-      "<div class=\"group-title\">HVAC</div>"
+      "<div class=\"group-title\">VERWARMING EN VENTILATIE</div>"
       "<table>"
       "<tr><td class=\"label\">Room temp</td><td class=\"value\">"));
     // v3.5: "—" zonder geldige temperatuur; bron en melding erbij
     if (room_temp_ok) p->printf("%.1f &deg;C", room_temp); else p->print(F("&mdash;"));
-    {
-      char tb1[12], tb2[12];
-      p->printf("<br><small>(DHT %s, DS %s)%s%s</small>",
-        tempValid(temp_dht) ? (snprintf(tb1, 12, "%.1f", temp_dht), tb1) : "&mdash;",
-        tempValid(temp_ds)  ? (snprintf(tb2, 12, "%.1f", temp_ds),  tb2) : "&mdash;",
-        room_temp_src[0] ? " &middot; bron " : "", room_temp_src);
-      if (temp_melding[0]) p->printf("<br><small style=\"color:%s;font-weight:bold;\">%s</small>",
-        room_temp_ok ? "#c60" : "#c00", temp_melding);
-    }
-    p->print(sensorWarn(!tempValid(temp_ds)));
-    p->print(sensorWarn(!tempValid(temp_dht)));
-    p->print(F("</td><td class=\"control\"></td></tr>"
-      "<tr><td class=\"label\">Humidity</td><td class=\"value\">"));
-    if (humi_ok) p->printf("%.0f %%", humi); else p->print(F("&mdash;"));   // v3.7: bron in het sensoroverzicht
-    // v2.8: warn als DHT22 vocht buiten bereik (ook 0 = was NaN)
-    p->print(sensorWarn(!humi_ok || (int)humi < SENSOR_HUMI_MIN || (int)humi > SENSOR_HUMI_MAX));
-    p->print(F("</td><td class=\"control\"></td></tr>"
-      "<tr><td class=\"label\">Dauwpunt</td><td class=\"value\">"));
-    p->printf("%.1f &deg;C", dew);
-    // v2.8: oranje warn als dauwpunt-alarm actief (functioneel alarm, geen sensordefect)
-    p->print(sensorWarn(dew_alert == 1, false));
-    p->print(F("</td><td class=\"control\"></td></tr>"
-      "<tr><td class=\"label\">Dauwpunt alarm</td><td class=\"value\">"));
-    // v2.12: dot — rood als alarm actief, grijs als ok
-    p->printf("<span class='dot' style='background:%s'></span>", dew_alert ? "#c00" : "#bbb");
+    // v3.16: bron en melding; alle sensoren afzonderlijk in het blok METINGEN
+    if (room_temp_src[0]) p->printf("<br><small>bron %s</small>", room_temp_src);
+    if (temp_melding[0]) p->printf("<br><small style=\"color:%s;font-weight:bold;\">%s</small>",
+      room_temp_ok ? "#c60" : "#c00", temp_melding);
     p->print(F("</td><td class=\"control\"></td></tr>"));
-    if (co2_enabled) {
-      p->print(F("<tr><td class=\"label\">CO&#8322;</td><td class=\"value\">"));
-      p->printf("%d ppm", co2);
-      p->print(sensorWarn(co2 == 0));  // v2.8: 0 ppm = sensor leest niet
-      p->print(F("</td><td class=\"control\"></td></tr>"));
-      // v3.4: SCD41 temperatuur en vocht (extra; de DHT22 blijft de bron voor vocht en dauwpunt)
-      p->printf("<tr><td class=\"label\">SCD41 temp</td><td class=\"value\">%.1f &deg;C</td><td class=\"control\"></td></tr>", scd_temp);
-      p->printf("<tr><td class=\"label\">SCD41 vocht</td><td class=\"value\">%d %%</td><td class=\"control\"></td></tr>", scd_humi);
-    }
     p->print(F("<tr><td class=\"label\">Heating setpoint</td><td class=\"value\">"));
     p->printf("%d &deg;C", heating_setpoint);
     p->printf("</td><td class=\"control\"><form action=\"/set_setpoint\" method=\"get\" onsubmit=\"event.preventDefault();submitAjax(this);\"><input type=\"range\" class=\"slider\" name=\"setpoint\" min=\"%d\" max=\"30\" value=\"%d\" onchange=\"submitAjax(this.form);\"></form></td></tr>", sp_min, heating_setpoint);
@@ -2114,6 +2092,10 @@ void setup() {
     p->printf("<tr><td class=\"label\">Hysterese</td><td class=\"value\">&plusmn;%.1f &deg;C</td><td class=\"control\"></td></tr>", heat_hyst / 2.0f);
     p->printf("<tr><td class=\"label\">Condensbeveiliging</td><td class=\"value\">%s</td><td class=\"control\"></td></tr>",
       dew_prot_en ? (humi_ok ? "aan" : "aan (geen vochtmeting)") : "uit");
+    p->print(F("<tr><td class=\"label\">Verwarming aan</td><td class=\"value\">"));
+    // v2.12: dot — oranje als verwarming actief
+    p->printf("<span class='dot' style='background:%s'></span>", heating_on ? "#e05c00" : "#bbb");
+    p->print(F("</td><td class=\"control\"></td></tr>"));
     p->print(F("<tr><td class=\"label\">Ventilatie snelheid %</td><td class=\"value\">"));
     p->printf("%d %%", vent_percent);
     // v2.21: CO2 dot — lichtblauw als CO2 stuurt, grijs als slider bepaalt
@@ -2132,51 +2114,9 @@ void setup() {
       p->printf("<span class='dot' style='background:%s'></span>", tstat_on ? "#2a9d2a" : "#bbb");
       p->print(F("</td><td class=\"control\"></td></tr>"));
     }
-    p->print(F("<tr><td class=\"label\">Verwarming aan</td><td class=\"value\">"));
-    // v2.12: dot — oranje als verwarming actief
-    p->printf("<span class='dot' style='background:%s'></span>", heating_on ? "#e05c00" : "#bbb");
-    p->print(F("</td><td class=\"control\"></td></tr>"
-      "</table>"));
-    // v3.7: overzicht van alle temperatuursensoren
-    p->print(F("<div class=\"group-title\">ALLE TEMPERATUURSENSOREN</div><table>"));
-    for (int i = 0; i < ds_count; i++) {
-      bool ok = tempValid(temp_ds_arr[i]);
-      p->print(F("<tr><td class=\"label\">"));
-      printEsc(p, ds_nicknames[i]);
-      p->printf("%s</td><td class=\"value\">", i == ds_primary ? " <small>(primair)</small>" : "");
-      if (ok) p->printf("%.1f &deg;C", temp_ds_arr[i]);
-      else p->print(F("<b style=\"color:#c00\">ontbreekt</b>"));
-      p->printf("<br><small>DS18B20 %d &middot; %s = %s &middot; fouten op rij %u, totaal %u</small></td><td class=\"control\"></td></tr>",
-        i + 1, DS_JSON_KEY[i], ok ? "ok" : "null", ds_err_run[i], (unsigned)ds_err_total[i]);
-    }
-    if (ds_count == 0) p->print(F("<tr><td class=\"label\">DS18B20</td><td class=\"value\"><b style=\"color:#c00\">geen gevonden</b></td><td class=\"control\"></td></tr>"));
-    p->print(F("<tr><td class=\"label\">DHT22</td><td class=\"value\">"));
-    if (tempValid(temp_dht)) p->printf("%.1f &deg;C &middot; %.0f %%", temp_dht, dht_h_last);
-    else p->print(F("<b style=\"color:#c00\">geen geldige meting</b>"));
-    p->printf("<br><small>fouten op rij %u &middot; laatste goede meting %s</small></td><td class=\"control\"></td></tr>",
-      (unsigned)dht_err_run, dht_last_ok_ms ? (String((millis() - dht_last_ok_ms) / 1000) + " s geleden").c_str() : "nooit");
-    if (co2_enabled) {
-      p->print(F("<tr><td class=\"label\">SCD41</td><td class=\"value\">"));
-      if (scd_ok && tempValid(scd_temp) && scd_temp != 0.0f) p->printf("%.1f &deg;C &middot; %d %%", scd_temp, scd_humi);
-      else p->print(F("<b style=\"color:#c00\">geen geldige meting</b>"));
-      p->print(F("<br><small>reserve voor temperatuur en vocht</small></td><td class=\"control\"></td></tr>"));
-    }
-    p->printf("<tr><td class=\"label\">Gebruikt</td><td class=\"value\">temperatuur: <b>%s</b> &middot; vocht: <b>%s</b></td><td class=\"control\"></td></tr></table>",
-      room_temp_src[0] ? room_temp_src : "geen (vorstbeveiliging)", humi_src[0] ? humi_src : "geen");
+    p->print(F("</table>"));
     p->print(F("<div class=\"group-title\">VERLICHTING</div>"
       "<table>"));
-    p->print(F("<tr><td class=\"label\">LDR (licht=100)</td><td class=\"value\">"));
-    p->print(light_ldr);
-    p->print(F("</td><td class=\"control\"></td></tr>"
-      "<tr><td class=\"label\">MOV1</td><td class=\"value\">"));
-    // v2.16: dot — rood als recent beweging (triggers>0), ongeacht licht
-    p->printf("<span class='dot' style='background:%s'></span>", mov1_triggers > 0 ? "#c00" : "#bbb");
-    p->print(F("</td><td class=\"control\"></td></tr>"));
-    if (mov2_enabled) {
-      p->print(F("<tr><td class=\"label\">MOV2</td><td class=\"value\">"));
-      p->printf("<span class='dot' style='background:%s'></span>", mov2_triggers > 0 ? "#c00" : "#bbb");
-      p->print(F("</td><td class=\"control\"></td></tr>"));
-    }
     // v2.16: Licht-aan tijd slider (0-30 min + 5s overtime)
     p->print(F("<tr><td class=\"label\">Licht tijd (min)</td><td class=\"value\">"));
     p->printf("%d min", light_on_min);
@@ -2248,27 +2188,73 @@ void setup() {
       }
     }
 
-    p->print(F("</table>"
-      "<div class=\"group-title\">BEWEGING</div>"
-      "<table>"
-      "<tr><td class=\"label\">MOV1 PIR trig/min</td><td class=\"value\">"));
-    p->print(mov1_triggers);
-    p->print(F("</td><td class=\"control\"></td></tr>"));
-    if (mov2_enabled) {
-      p->print(F("<tr><td class=\"label\">MOV2 PIR trig/min</td><td class=\"value\">"));
-      p->print(mov2_triggers);
-      p->print(F("</td><td class=\"control\"></td></tr>"));
-    }
     p->print(F("</table>"));
+
+    // v3.16: METINGEN — één tabel, vaste kolommen Temp · Vocht · CO2 · Status (zoals VAKANTIEHUIZEN v1.18b).
+    // Live verversen via id's (m_…) en data-k (DS18B20), niet via labeltekst. Status vernieuwt bij herladen.
+    p->print(F("<div class=\"group-title\">METINGEN</div>"
+      "<table class=\"mt\"><tr><th>Sensor</th><th>Temp</th><th>Vocht</th><th>CO&#8322;</th><th>Status</th></tr>"));
+    {
+      char b1[16], b2[16], b3[16];
+      auto tC = [](char* b, float v) { if (tempValid(v)) snprintf(b, 16, "%.1f &deg;C", v); else strcpy(b, "&mdash;"); return b; };
+      // ▶ Regeling: wat de verwarming en de ventilatie gebruiken
+      if (humi_ok) snprintf(b2, 16, "%.0f %%", humi); else strcpy(b2, "&mdash;");
+      if (co2_enabled && co2 > 0) snprintf(b3, 16, "%d ppm", co2); else strcpy(b3, "&mdash;");
+      p->printf("<tr class=\"mreg\"><td>&#9654; Regeling</td><td id=\"m_rt\">%s</td><td id=\"m_rh\">%s</td><td id=\"m_rc\">%s</td>"
+        "<td><small>temp: %s &middot; vocht: %s</small></td></tr>",
+        room_temp_ok ? (snprintf(b1, 16, "%.1f &deg;C", room_temp), b1) : "&mdash;", b2, b3,
+        room_temp_src[0] ? room_temp_src : "geen (vorstbeveiliging)", humi_src[0] ? humi_src : "geen");
+      // DHT22
+      bool dok = tempValid(temp_dht);
+      if (dok) snprintf(b2, 16, "%.0f %%", dht_h_last); else strcpy(b2, "&mdash;");
+      p->printf("<tr><td>DHT22</td><td id=\"m_dt\">%s</td><td>%s</td><td></td><td><small>%s fouten op rij %u &middot; laatste goede meting %s</small></td></tr>",
+        tC(b1, temp_dht), b2, dok ? "" : "<b style=\"color:#c00\">geen geldige meting</b> &middot;", (unsigned)dht_err_run,
+        dht_last_ok_ms ? (String((millis() - dht_last_ok_ms) / 1000) + " s geleden").c_str() : "nooit");
+      // SCD41
+      if (co2_enabled) {
+        bool sok = scd_ok && tempValid(scd_temp) && scd_temp != 0.0f;
+        if (sok) snprintf(b2, 16, "%d %%", scd_humi); else strcpy(b2, "&mdash;");
+        if (co2 > 0) snprintf(b3, 16, "%d ppm", co2); else strcpy(b3, "&mdash;");
+        p->printf("<tr><td>SCD41</td><td id=\"m_st\">%s</td><td id=\"m_sh\">%s</td><td id=\"m_sc\">%s</td><td><small>%s</small></td></tr>",
+          sok ? tC(b1, scd_temp) : "&mdash;", b2, b3,
+          sok ? "CO&#8322;; reserve voor temperatuur en vocht" : "<b style=\"color:#c00\">geen geldige meting</b>");
+      }
+      // DS18B20's: f = primaire, ah..ao = sensor 2..6 (index 1..5)
+      for (int i = 0; i < ds_count; i++) {
+        bool ok = tempValid(temp_ds_arr[i]);
+        const char* key = (i == ds_primary) ? "f" : (i >= 1 ? DS_JSON_KEY[i] : "");
+        p->print(F("<tr><td>"));
+        printEsc(p, ds_nicknames[i]);
+        p->printf("</td><td data-k=\"%s\">%s</td><td></td><td></td><td><small>DS18B20 %d%s &middot; fouten op rij %u, totaal %u</small></td></tr>",
+          key, ok ? tC(b1, temp_ds_arr[i]) : "<b style=\"color:#c00\">ontbreekt</b>",
+          i + 1, i == ds_primary ? " &middot; <b>primair</b>" : "", ds_err_run[i], (unsigned)ds_err_total[i]);
+      }
+      if (ds_count == 0) p->print(F("<tr><td>DS18B20</td><td><b style=\"color:#c00\">geen gevonden</b></td><td></td><td></td><td></td></tr>"));
+      // Dauwpunt + alarm
+      p->printf("<tr><td>Dauwpunt</td><td id=\"m_dw\">%.1f &deg;C</td><td></td><td></td><td id=\"m_dws\">"
+        "<span class='dot' style='background:%s'></span> <small>%s</small></td></tr></table>",
+        dew, dew_alert ? "#c00" : "#bbb", dew_alert ? "alarm" : "geen alarm");
+    }
+
+    // v3.16: LICHT EN BEWEGING — LDR, MOV1/MOV2 (stip + triggers per minuut), algemene ingang
+    p->print(F("<div class=\"group-title\">LICHT EN BEWEGING</div>"
+      "<table>"
+      "<tr><td class=\"label\">LDR (licht=100)</td><td class=\"value\">"));
+    p->print(light_ldr);
+    p->print(F("</td><td class=\"control\"></td></tr>"));
+    p->printf("<tr><td class=\"label\">MOV1</td><td class=\"value\"><span class='dot' style='background:%s'></span> %u /min</td><td class=\"control\"></td></tr>",
+      mov1_triggers > 0 ? "#c00" : "#bbb", (unsigned)mov1_triggers);
+    if (mov2_enabled)
+      p->printf("<tr><td class=\"label\">MOV2</td><td class=\"value\"><span class='dot' style='background:%s'></span> %u /min</td><td class=\"control\"></td></tr>",
+        mov2_triggers > 0 ? "#c00" : "#bbb", (unsigned)mov2_triggers);
     if (adc_enabled) {   // v3.5.2: Generic ADC op GP3
-      p->print(F("<div class=\"group-title\">ALGEMENE INGANG</div>"
-        "<table>"
-        "<tr><td class=\"label\">"));
+      p->print(F("<tr><td class=\"label\">"));
       printEsc(p, adc_name[0] ? adc_name : "Generic ADC");
       p->print(F(" (GP3)</td><td class=\"value\">"));
       if (isnan(adc_volt)) p->print(F("&mdash;")); else p->printf("%.2f V", adc_volt);
-      p->print(F("</td><td class=\"control\"></td></tr></table>"));
+      p->print(F("</td><td class=\"control\"></td></tr>"));
     }
+    p->print(F("</table>"));
     p->print(F("<div class=\"group-title\">CONTROLLER</div>"
       "<table>"
       "<tr><td class=\"label\">WiFi RSSI</td><td class=\"value\">"));
@@ -2345,19 +2331,8 @@ void setup() {
         "var rt=ok(data.f)?data.f:ok(data.e)?data.e:(ok(data.al)&&data.al!=0)?data.al:null;"
         "var src=ok(data.f)?'DS18B20':ok(data.e)?'DHT22':rt!==null?'SCD41':'';"
         "var mel=ok(data.f)?'':ok(data.e)?'DS18B20 defect - DHT22 gebruikt':rt!==null?'DS18B20 en DHT22 defect - SCD41 gebruikt':(data.a<180?'Wacht op eerste meting':'Geen geldige temperatuur - vorstbeveiliging');"
-        "td.innerHTML=(rt!==null?rt.toFixed(1)+' \u00b0C':'\u2014')+'<br><small>(DHT '+fx(data.e)+', DS '+fx(data.f)+')'+(src?' \u00b7 bron '+src:'')+'</small>'"
-        "+(mel?'<br><small style=\"color:'+(rt!==null?'#c60':'#c00')+';font-weight:bold;\">'+mel+'</small>':'')"
-        "+sw(!ok(data.f))+sw(!ok(data.e));}"
-      "else if(lbl.includes('Humidity')) td.innerHTML=Math.round(data.h)+' %'"
-        "+sw(data.h==0||data.h<10||data.h>99);"
-      "else if(lbl.includes('Dauwpunt')&&!lbl.includes('alarm')) td.innerHTML=data.i.toFixed(1)+' \u00b0C'"
-        "+sw(data.j==1,false);"
-      "else if(lbl.includes('alarm')) td.innerHTML=dot(data.j,'#c00');"
-      "else if(lbl.includes('CO')) td.innerHTML=data.k+' ppm'+sw(data.k==0);"
-      // v3.4: SCD41-rijen
-      "else if(lbl==='SCD41 temp') td.innerHTML=(data.al||0).toFixed(1)+' \u00b0C';"
-      "else if(lbl==='SCD41 vocht') td.innerHTML=(data.am||0)+' %';"
-      "else if(lbl.includes('Stof')) td.innerHTML=data.l+sw(data.l==0);"
+        "td.innerHTML=(rt!==null?rt.toFixed(1)+' \u00b0C':'\u2014')+(src?'<br><small>bron '+src+'</small>':'')"
+        "+(mel?'<br><small style=\"color:'+(rt!==null?'#c60':'#c00')+';font-weight:bold;\">'+mel+'</small>':'');}"
       "else if(lbl.includes('Heating setpoint')) td.textContent=data.c+' \u00b0C';"
       "else if(lbl.includes('Effectief setpoint')) td.innerHTML=(data.ak!==undefined?data.ak.toFixed(1):'\u2014')+' \u00b0C'+(data.ak>data.c+0.05?' <small>(tegen condensatie)</small>':'');"
       "else if(lbl.includes('Ventilatie snelheid')){"
@@ -2374,10 +2349,8 @@ void setup() {
       "else if(lbl==='Bed modus') td.innerHTML=dot(data.p,'#7b2fbe');"
       "else if(lbl==='Thuis') td.innerHTML=dot(data.v,'#2a9d2a');"
       // v2.16: nieuwe dot-handlers — sp.style.background (geen innerHTML, geen quote issues)
-      "else if(lbl==='MOV1'){var sp=td.querySelector('.dot');if(sp)sp.style.background=data.w>0?'#c00':'#bbb';}"
-      "else if(lbl==='MOV2'){var sp=td.querySelector('.dot');if(sp)sp.style.background=data.x>0?'#c00':'#bbb';}"
-      "else if(lbl.includes('MOV1 PIR trig')) td.textContent=data.w;"
-      "else if(lbl.includes('MOV2 PIR trig')) td.textContent=data.x;"
+      "else if(lbl==='MOV1') td.innerHTML=dot(data.w>0,'#c00')+' '+data.w+' /min';"   // v3.16: stip + triggers
+      "else if(lbl==='MOV2') td.innerHTML=dot(data.x>0,'#c00')+' '+data.x+' /min';"
       // v2.19: Dim snelheid + Licht tijd — slider DOM-waarde lezen (geen JSON key)
       "else if(lbl.includes('Dim snelheid')){var sl=document.querySelector('input[name=duration]');if(sl)td.textContent=sl.value+' s';}"
       "else if(lbl.includes('Licht tijd')){var sl=document.querySelector('input[name=mins]');if(sl)td.textContent=sl.value+' min';}"
@@ -2395,6 +2368,22 @@ void setup() {
       // v2.12: pixel-cirkels met neo-kleur
 
       "});"
+      // v3.16: METINGEN (id's en data-k)
+      "var ok=function(v){return v!==null&&v!==undefined&&v>=-10&&v<=40;};"
+      "var tc=function(v){return ok(v)?v.toFixed(1)+' \u00b0C':'\u2014';};"
+      "var mt=function(id,v){var e=document.getElementById(id);if(e)e.innerHTML=v;};"
+      "var rt=ok(data.f)?data.f:ok(data.e)?data.e:(ok(data.al)&&data.al!=0)?data.al:null;"
+      "mt('m_rt',rt!==null?rt.toFixed(1)+' \u00b0C':'\u2014');"
+      "mt('m_rh',data.h>0?Math.round(data.h)+' %':'\u2014');"
+      "mt('m_rc',data.k>0?data.k+' ppm':'\u2014');"
+      "mt('m_dt',tc(data.e));"
+      "mt('m_st',(ok(data.al)&&data.al!=0)?tc(data.al):'\u2014');"
+      "mt('m_sh',data.am>0?data.am+' %':'\u2014');"
+      "mt('m_sc',data.k>0?data.k+' ppm':'\u2014');"
+      "mt('m_dw',(data.i!==undefined?data.i.toFixed(1):'\u2014')+' \u00b0C');"
+      "mt('m_dws',dot(data.j==1,'#c00')+' <small>'+(data.j==1?'alarm':'geen alarm')+'</small>');"
+      "document.querySelectorAll('td[data-k]').forEach(function(c){if(!c.dataset.k)return;var v=data[c.dataset.k];"
+        "c.innerHTML=ok(v)?v.toFixed(1)+' \u00b0C':'<b style=\"color:#c00\">ontbreekt</b>';});"
       "const homeT=document.querySelector('td.control form[action=\"/toggle_home\"] input');"
       "if(homeT) homeT.checked=(data.v==1);"
       // v2.16: uptime opslaan voor updateClock(), header update zit in updateClock()
