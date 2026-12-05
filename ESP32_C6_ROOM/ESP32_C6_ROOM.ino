@@ -1,4 +1,4 @@
-// ESP32-C6 ROOM v3.14 — 28 nov 2026 — zonder Matter
+// ESP32-C6 ROOM v3.15 — 5 dec 2026 — zonder Matter
 // Zarlar thuisautomatisering — Room controller, één sketch voor alle kamers (verschillen = /settings, NVS)
 // Filip Delannoy — Zarlardinge (BE) — repo FidelDworp/ESP32C6_ROOMS
 //
@@ -6,6 +6,9 @@
 //   schetsmap (Custom: nvs 20 KB, otadata 8 KB, app0/app1 6 MB, spiffs ~4 MB). Seriële monitor en eerste flash via de
 //   USB-C-poort "UART" (115200 baud); de poort "USB" (IO12/IO13) wordt niet gebruikt. Daarna alles via OTA (/update).
 //
+// v3.15 (5dec26):  OTA-beveiliging (zoals VAKANTIEHUIZEN v1.18c): /update weigert een bestand met VOLLEDIG, merged,
+//                 bootloader of partitions in de naam, en elk bestand zonder app-beschrijving (byte 0 = 0xE9, byte 32 =
+//                 magic 0xABCD5432). Geweigerd vóór Update.begin: er wordt niets overschreven. Geen /json-wijziging.
 // v3.14 (28nov26): oude NVS-sleutel sun_en (zonlichtsensor, weg sinds v3.5) wordt bij de opstart gewist; kop
 //                 ingekort. Geen /json-wijziging.
 // v3.13 (28nov26): netwerklessen (DNS-reserve + regel DNS, setup enkel AP, nood-AP pauzeert bij bezoeker, geen SNTP).
@@ -128,7 +131,7 @@ void releaseUsbPins() {
   usb_serial_jtag_ll_phy_enable_pad(false);
 }
 
-#define ROOM_VERSION "v3.14"  // v3.2: enige plaats met het versienummer
+#define ROOM_VERSION "v3.15"  // v3.2: enige plaats met het versienummer
 
 // v3.2: reden van de laatste herstart, leesbaar
 esp_reset_reason_t boot_reason = ESP_RST_UNKNOWN;
@@ -261,8 +264,8 @@ uint32_t dht_reads = 0, dht_fails = 0;   // sinds de opstart
 bool hist_write_failed = false;          // v3.4.4: bewaren herstartgeschiedenis mislukt
 volatile bool nvs_cleanup_requested = false;  // v3.4.5: via /nvs_cleanup, uitgevoerd in loop()
 // v3.5.1: veilige OTA
-char ota_err[64] = "";                        // eerste fout van de lopende/laatste upload ("" = geen)
-char ota_last_fail[64] = "";                  // reden van de laatste mislukte upload (voor Diagnose)
+char ota_err[112] = "";                       // eerste fout van de lopende/laatste upload ("" = geen)
+char ota_last_fail[112] = "";                  // reden van de laatste mislukte upload (voor Diagnose)
 bool ota_done = false;                        // laatste upload correct afgerond (Update.end(true) OK)
 uint32_t ota_fail_count = 0;                  // mislukte uploads sinds de opstart
 volatile unsigned long restart_at = 0;        // millis() waarop loop() herstart (0 = geen)
@@ -2584,10 +2587,19 @@ function wacht(){
         Serial.println("[OTA] Vorige onvolledige upload afgebroken");
         Update.abort();
       }
-      if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
+      // v3.15: enkel de gewone firmware (.ino.bin). Een VOLLEDIG/merged-bestand begint met de bootloader en kan via
+      // OTA het bord onopstartbaar maken. Controle op naam en op inhoud: een firmware heeft op byte 32 de
+      // app-beschrijving (magic 0xABCD5432); de bootloader en de partitietabel niet.
+      String fl = filename; fl.toLowerCase();
+      if (fl.indexOf("volledig") >= 0 || fl.indexOf("merged") >= 0 || fl.indexOf("bootloader") >= 0 || fl.indexOf("partitions") >= 0) {
+        strlcpy(ota_err, "verkeerd bestand: kies het gewone ...ino.bin (niet VOLLEDIG, merged, bootloader of partitions)", sizeof(ota_err));
+      } else if (len < 36 || !(data[0] == 0xE9 && data[32] == 0x32 && data[33] == 0x54 && data[34] == 0xCD && data[35] == 0xAB)) {
+        strlcpy(ota_err, "geen firmwarebestand: kies het gewone ...ino.bin", sizeof(ota_err));
+      } else if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
         Update.printError(Serial);
         snprintf(ota_err, sizeof(ota_err), "start mislukt: %s", Update.errorString());
       }
+      if (ota_err[0]) Serial.printf("[OTA] Geweigerd: %s\n", ota_err);
     }
     if (ota_err[0] == 0 && Update.write(data, len) != len) {
       Update.printError(Serial);
