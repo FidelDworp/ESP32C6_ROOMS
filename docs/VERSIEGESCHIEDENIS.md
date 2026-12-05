@@ -6,7 +6,8 @@ Samengevat. Elke versie in detail: de git-geschiedenis van de repo. Versienummer
 
 | Versie | Datum | Wat |
 |---|---|---|
-| **v3.18** | 5/12/2026 | **Vermogen per lamp:** W per pixel en voor de strook in `/settings` (NVS `px_watt`, ook in de config-export); `/advanced` toont vermogen nu per lamp en het totaal |
+| **v3.19** | 5/12/2026 | Vermogen live op `/advanced` via nieuw adres `/watt` (elke 3 s); geen `/json`-wijziging |
+| v3.18 | 5/12 | **Vermogen per lamp:** W per pixel en voor de strook in `/settings` (NVS `px_watt`, ook in de config-export); `/advanced` toont vermogen nu per lamp en het totaal |
 | v3.17 | 5/12 | **`/json` in groepsvolgorde** (identiteit · temperaturen · vocht/lucht · verwarming · licht/beweging · verlichting · in/uitgangen · diagnose); zelfde 38 sleutels en waarden |
 | v3.16 | 5/12 | **`/advanced` geordend** (zoals VAKANTIEHUIZEN v1.18b): Verwarming en ventilatie · Verlichting · **Metingen** (één tabel Temp/Vocht/CO₂/Status) · Licht en beweging (MOV met triggers/min) · Controller |
 | v3.15 | 5/12 | **OTA-beveiliging** (zoals VAKANTIEHUIZEN v1.18c): `/update` weigert VOLLEDIG/merged/bootloader/partitions op naam, en elk bestand zonder app-beschrijving (byte 32 magic `0xABCD5432`); foutmelding tot 111 tekens |

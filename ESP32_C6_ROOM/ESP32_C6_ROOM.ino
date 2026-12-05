@@ -1,4 +1,4 @@
-// ESP32-C6 ROOM v3.18 — 5 dec 2026 — zonder Matter
+// ESP32-C6 ROOM v3.19 — 5 dec 2026 — zonder Matter
 // Zarlar thuisautomatisering — Room controller, één sketch voor alle kamers (verschillen = /settings, NVS)
 // Filip Delannoy — Zarlardinge (BE) — repo FidelDworp/ESP32C6_ROOMS
 //
@@ -6,6 +6,8 @@
 //   schetsmap (Custom: nvs 20 KB, otadata 8 KB, app0/app1 6 MB, spiffs ~4 MB). Seriële monitor en eerste flash via de
 //   USB-C-poort "UART" (115200 baud); de poort "USB" (IO12/IO13) wordt niet gebruikt. Daarna alles via OTA (/update).
 //
+// v3.19 (5dec26):  vermogen live op /advanced: nieuw adres /watt ("W0,W1,…|totaal", lege waarde = geen W ingevuld),
+//                 elke 3 s opgehaald samen met /json. Geen /json-wijziging.
 // v3.18 (5dec26):  vermogen per lamp: /settings "W" per pixel (bij vol aan) en voor de effectstrook (vol wit), NVS-blob
 //                 px_watt (31 × 0,1 W, laatste = strook, ook in config-export). /advanced: per lamp vermogen nu
 //                 (W × hoogste kanaal/255, strook = gemiddelde van het beeld) en totaal. Geen /json-wijziging.
@@ -141,7 +143,7 @@ void releaseUsbPins() {
   usb_serial_jtag_ll_phy_enable_pad(false);
 }
 
-#define ROOM_VERSION "v3.18"  // v3.2: enige plaats met het versienummer
+#define ROOM_VERSION "v3.19"  // v3.2: enige plaats met het versienummer
 
 // v3.2: reden van de laatste herstart, leesbaar
 esp_reset_reason_t boot_reason = ESP_RST_UNKNOWN;
@@ -2174,7 +2176,7 @@ void setup() {
                pixel_on[i] ? pxh : "#bbb");
       char wtxt[48] = "";   // v3.18: vermogen nu
       if (pxWattMax(i) > 0) { float wn = pxWattNow(i); w_tot += wn; w_max += pxWattMax(i);
-        snprintf(wtxt, sizeof(wtxt), "<br><small>%.1f W</small>", wn); }
+        snprintf(wtxt, sizeof(wtxt), "<br><small id=\"pw%d\">%.1f W</small>", i, wn); }
       p->printf("<tr data-px=\"%d\" data-c=\"%s\" data-m=\"%s\"><td class=\"label\">%s <small style=\"font-weight:normal;color:#888\">(%s)</small></td><td class=\"value\">%s%s</td>"
         "<td class=\"control\"><form action=\"%s\" method=\"get\" onsubmit=\"event.preventDefault();submitAjax(this);\"><label class=\"switch\">"
         "<input type=\"checkbox\" %s onchange=\"submitAjax(this.form);\"><span class=\"slider-switch\"></span></label></form></td></tr>",
@@ -2198,8 +2200,8 @@ void setup() {
     }
 
     if (w_max > 0)   // v3.18: totaal (enkel lampen met een ingevuld vermogen); vernieuwt bij herladen
-      p->printf("<tr><td class=\"label\"><b>Vermogen nu</b></td><td class=\"value\"><b>%.1f W</b></td>"
-        "<td class=\"control\" style=\"font-size:12px;\">van max. %.0f W &middot; herlaad om te vernieuwen</td></tr>", w_tot, w_max);
+      p->printf("<tr><td class=\"label\"><b>Vermogen nu</b></td><td class=\"value\"><b id=\"pwt\">%.1f W</b></td>"
+        "<td class=\"control\" style=\"font-size:12px;\">van max. %.0f W</td></tr>", w_tot, w_max);
     p->print(F("</table>"));
 
     // v3.16: METINGEN — één tabel, vaste kolommen Temp · Vocht · CO2 · Status (zoals VAKANTIEHUIZEN v1.18b).
@@ -2396,6 +2398,10 @@ void setup() {
       "mt('m_dws',dot(data.j==1,'#c00')+' <small>'+(data.j==1?'alarm':'geen alarm')+'</small>');"
       "document.querySelectorAll('td[data-k]').forEach(function(c){if(!c.dataset.k)return;var v=data[c.dataset.k];"
         "c.innerHTML=ok(v)?v.toFixed(1)+' \u00b0C':'<b style=\"color:#c00\">ontbreekt</b>';});"
+      // v3.19: vermogen per lamp en totaal via /watt
+      "if(document.getElementById('pwt'))fetch('/watt?'+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(function(t){"
+        "var d=t.split('|'),w=d[0].split(',');w.forEach(function(v,i){var e=document.getElementById('pw'+i);if(e&&v!=='')e.textContent=v+' W';});"
+        "var e=document.getElementById('pwt');if(e&&d[1]!==undefined)e.textContent=d[1]+' W';}).catch(function(){});"
       "const homeT=document.querySelector('td.control form[action=\"/toggle_home\"] input');"
       "if(homeT) homeT.checked=(data.v==1);"
       // v2.16: uptime opslaan voor updateClock(), header update zit in updateClock()
@@ -2551,6 +2557,18 @@ function wacht(){
 </script>)JS"));
     p->print(F("</div></div></body></html>"));
     request->send(p);
+  });
+
+  // v3.19: vermogen nu per lamp en totaal, voor /advanced ("6.0,,1.2|7.2"; leeg = geen W ingevuld)
+  server.on("/watt", HTTP_GET, [](AsyncWebServerRequest *request) {
+    char b[400]; int n = 0; float tot = 0;
+    int nl = pixels_num + (hasFx() ? 1 : 0);
+    for (int i = 0; i < nl && n < (int)sizeof(b) - 24; i++) {
+      if (i) b[n++] = ',';
+      if (pxWattMax(i) > 0) { float w = pxWattNow(i); tot += w; n += snprintf(b + n, sizeof(b) - n, "%.1f", w); }
+    }
+    snprintf(b + n, sizeof(b) - n, "|%.1f", tot);
+    request->send(200, "text/plain", b);
   });
 
   // v3.6.1: "versie|uptime_s" voor de OTA-pagina

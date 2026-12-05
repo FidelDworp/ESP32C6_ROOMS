@@ -12,7 +12,7 @@ Gemeenschappelijk voor alle rooms. Wat er in een room zit (pinnen, opties): [ROO
 
 **Van op afstand** (Mac via mobiele data + Tailscale; **niet** via de wifi in Nieuwpoort, die gebruikt ook 192.168.0.x):
 ```
-curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP32C6_ROOMS/main/bin/ESP32_C6_ROOM_v3.18.ino.bin
+curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP32C6_ROOMS/main/bin/ESP32_C6_ROOM_v3.19.ino.bin
 ls -l ~/Downloads/room.bin
 curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 ```
@@ -31,6 +31,7 @@ curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 | `/advanced` | FiDel | Van boven naar onder: **Verwarming en ventilatie** (bediening, regeling) · **Verlichting** (schakelaar per lamp; onder de strookrij de live strookinstellingen) · **Metingen** (één tabel Temp/Vocht/CO₂/Status: Regeling, DHT22, SCD41, elke DS18B20, dauwpunt) · **Licht en beweging** (LDR, MOV1/MOV2 met triggers/min, GP3) · **Controller** |
 | `/settings` | FiDel | Instellingen (POST), effectstrook, **Configuratie bewaren**, **Diagnose** (versie, herstarts met laatste stap, geheugen, WiFi, mDNS, SCD41, DHT22, OTA, NVS) |
 | `/update` · `/ver` | FiDel · OTA-pagina | OTA · `versie\|uptime_s` |
+| `/watt` | `/advanced` | Vermogen nu per lamp en totaal: `6.0,,1.2\|7.2` (leeg = geen W ingevuld), elke 3 s ververst (v3.19) |
 | `/json` | Dashboard, Portal, RPi-bridge | Live-gegevens (§5) |
 | `/capabilities` | Portal, RPi-bridge | `{"pixels":[namen…]}`; de strooknaam staat achteraan (index = aantal gewone pixels, zoals in `t`) |
 | `/toggle_pixel?idx=N` · `/toggle_pixel_mode?idx=N` | landingspagina, Portal | Tik op lamp N, gedrag volgens de modus (beide doen hetzelfde) |
@@ -46,7 +47,7 @@ curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 - **Licht (LDR):** elke 2 s gelezen en uitgevlakt; "donker" onder de drempel, "licht" pas boven drempel + 5, een wissel pas na 10 s stabiel.
 - **Pixels:** max. 20 gewone pixels/Powerpixels, elk met naam, modus (manueel · beweging MOV1 · beweging MOV2 · nachtlampje) en optioneel een eigen kleur. Bed-modus houdt beweging- en nachtlampjes uit. Variabelen: `px_mode[]`, `px_ovr[]`, `px_col[]`; NVS `px_modes`, `px_ovr`, `px_cols`; tik via `pxTap()`.
 - **Effectstrook:** na de gewone pixels op dezelfde datalijn één strook van 0–300 pixels, zonder instellingen per pixel: modus zoals een pixel, effect (vast, samen ademen, één voor één ademen, looplicht, regenboog, kleurwissel), kamerkleur of eigen kleur, snelheid 2–60 s per golf, helderheid, **max. stroom** (A, standaard 4; afzwakking op basis van 60 mA per pixel bij vol wit). ±40 beelden/s, ±25 boven 100 pixels. Voor tegels, tik, `t` en `u` is de strook één lamp met index `FXI` = aantal gewone pixels. NVS: blob `fx` (`FxCfg`).
-- **Vermogen per lamp** (v3.18): in `/settings` W bij vol aan per pixel en voor de hele strook (vol wit); NVS-blob `px_watt` (31 × 0,1 W, [30] = strook). `/advanced` toont per lamp W × hoogste kanaal/255 (strook: gemiddelde van het huidige beeld) en het totaal; vernieuwt bij herladen, niet in `/json`.
+- **Vermogen per lamp** (v3.18): in `/settings` W bij vol aan per pixel en voor de hele strook (vol wit); NVS-blob `px_watt` (31 × 0,1 W, [30] = strook). `/advanced` toont per lamp W × hoogste kanaal/255 (strook: gemiddelde van het huidige beeld) en het totaal, live via `/watt` (v3.19).
 - **Generic ADC** op GP3 (IO2), in volt, met bijnaam en factor.
 - **WiFi:** zelf herverbinden (elke 30 s; herstart na 15 min zonder WiFi). Zonder router een **nood-AP** `ROOM-<naam>` (192.168.4.1) met normale werking; zolang er iemand op zit, zoekt hij niet naar de router. Setupmodus (nog geen SSID) = enkel AP, zonder metingen of verwarming (`ap_mode_active`; nood-AP = `ap_rescue`). mDNS-naam uit de kamernaam. Vast IP: DNS = router + 8.8.8.8, elke minuut nagekeken. Geen SNTP: datum en tijd in de kop komen van de browser.
 - **Betrouwbaarheid:** veilige OTA, herstartgeschiedenis met de laatste stap (`crumbW`), DS18B20 niet-blokkerend.
