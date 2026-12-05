@@ -34,7 +34,8 @@ Samengevat. Elke versie in detail: de git-geschiedenis van de repo. Versienummer
 
 | Versie | Datum | Wat |
 |---|---|---|
-| **v1.10** | 5/12/2026 | Kolommen "Vermogen (W)" en "Verbruik (kWh)" na "Bed" (45 kolommen) |
+| **v1.11** | 5/12/2026 | **Waarschuwingsmails** per kamer: geen gegevens > 30 min, < 10 °C, vocht > 80 %, CO₂ > 2000 ppm gedurende 30 min; herstelmail, max. 1 per 6 u; menu + Testmails sturen, Alarmen wissen |
+| v1.10 | 5/12 | Kolommen "Vermogen (W)" en "Verbruik (kWh)" na "Bed" (45 kolommen) |
 | v1.9 | 5/12 | "Pixel mode" (`u`) als tekst (apostrof ervoor): de nullen vooraan blijven |
 | v1.8 | 5/12 | **Kolommen in groepsvolgorde**, zoals `/json` v3.17; `herschikKolommen_` verplaatst de bestaande kolommen met hun data (eerste post of Installeren / herstellen); A–C en de filter blijven |
 | v1.7 | 5/12 | Menu **"Rooms"** in de Sheet (zoals VAKANTIEHUIZEN v1.6): Installeren / herstellen · Kamerlijst herbouwen, met melding rechtsonder; `archiveerEnNieuweKoppen` weg, `setupHeaders` intern; kop ingekort |

@@ -1,8 +1,11 @@
 // ============================================================
-// ROOM CONTROLLER DATA LOGGER - Google Apps Script v1.10
+// ROOM CONTROLLER DATA LOGGER - Google Apps Script v1.11
 // Ontvangt JSON-push van de Zarlar Dashboard (room controllers)
 // en logt naar Google Sheet, tabblad "Data" — één tabblad voor alle kamers.
 //
+// v1.11 (5dec26): waarschuwingsmails per kamer (zoals VAKANTIEHUIZEN): geen gegevens > 30 min (trigger elke 10 min),
+//   te koud < 10 °C, vocht > 80 %, CO2 > 2000 ppm gedurende 30 min; herstelmelding; max. 1 mail per 6 u per alarm.
+//   Menu: + Testmails sturen, Alarmen wissen. Installeren maakt de trigger (Google vraagt toestemming: mail, triggers).
 // v1.10 (5dec26): twee kolommen na "Bed": "Vermogen (W)" (pw) en "Verbruik (kWh)" (kwh, 2 decimalen), van ROOM v3.20.
 //   herschikKolommen_ voegt ze in bij de eerste post; de kolommen erna schuiven op met hun data.
 // v1.9 (5dec26): "Pixel mode" (u) als tekst: apostrof ervoor, zodat de nullen vooraan blijven ("000000" i.p.v. 0).
@@ -134,6 +137,8 @@ function doPost(e) {
     const keuze = String(sheet.getRange(FILTER_CELL).getValue() || "ALL");
     if (keuze !== "ALL" || lijstGewijzigd) applyRoomFilter_(sheet, keuze);
 
+    try { roomAlarm_(data); } catch (err) { Logger.log("alarm fout: " + err); }   // v1.11
+
     return ContentService
       .createTextOutput(JSON.stringify({ status: "success", message: "Room data gelogd",
                                          timestamp: timestamp, room: room, uptime: data.a || 0 }))
@@ -217,6 +222,8 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu("Rooms")
     .addItem("Installeren / herstellen", "installeren")
     .addItem("Kamerlijst herbouwen", "kamerlijstHerbouwen")
+    .addItem("Testmails sturen", "testmailsSturen")
+    .addItem("Alarmen wissen", "alarmenWissen")
     .addToUi();
 }
 
@@ -234,7 +241,13 @@ function installeren() {
   setupHeaders_();
   const n = bouwKamerlijst_(sheet);
   applyRoomFilter_(sheet, "ALL");
-  melding_((verplaatst ? "Kolommen herschikt. " : "") + "Koppen en opmaak hersteld (" + NCOLS + " kolommen), kamerlijst: " + n + " kamers, filter: ALL.");
+  // v1.11: controle "geen gegevens" elke 10 minuten (oude trigger eerst weg)
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === "controleGeenGegevens") ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger("controleGeenGegevens").timeBased().everyMinutes(10).create();
+  melding_((verplaatst ? "Kolommen herschikt. " : "") + "Koppen en opmaak hersteld (" + NCOLS + " kolommen), kamerlijst: " + n +
+    " kamers, filter: ALL. Controle elke 10 min aan; mails naar " + ALARM_MAIL + ".");
 }
 
 // Kamerlijst herbouwen: alle kamernamen uit kolom C opnieuw in de keuzelijst van C1.
@@ -293,7 +306,7 @@ function setupHeaders_() {
        .setHorizontalAlignment("center");
   setRoomDropdown_(sheet, JSON.parse(PropertiesService.getDocumentProperties().getProperty("rooms") || "[]"));
   keuze.setValue("ALL");
-  sheet.getRange("D1").setValue("ROOM CONTROLLER DATA LOGGER v1.10  |  " + ss.getUrl())
+  sheet.getRange("D1").setValue("ROOM CONTROLLER DATA LOGGER v1.11  |  " + ss.getUrl())
        .setFontStyle("italic").setHorizontalAlignment("left");
   sheet.setRowHeight(1, 24);
 
@@ -313,6 +326,140 @@ function setupHeaders_() {
 
   sheet.setFrozenRows(HEADER_ROWS);
   sheet.setFrozenColumns(1);
+}
+
+
+// ============================================================
+// WAARSCHUWINGSMAILS (v1.11) — per kamer (veld "room"), eigen toestand in de Script Properties
+//  1) roomAlarm_(data) bij elke POST: te koud, te vochtig, CO2 te hoog (na ALARM_CO2_MIN minuten).
+//  2) controleGeenGegevens() elke 10 min (trigger van Installeren): geen POST meer > NODATA_MIN minuten.
+// Lege of 0-waarden geven geen alarm. Hoogstens 1 mail per ALARM_PAUSE_H uur per alarm; herstelmail bij herstel.
+// ============================================================
+const ALARM_MAIL    = "filip.delannoy@gmail.com";
+const ALARM_PAUSE_H = 6;      // uren tussen twee mails voor hetzelfde alarm
+const NODATA_MIN    = 30;     // minuten zonder POST voor "geen gegevens"
+const ALARM_CO2_MIN = 30;     // minuten dat CO2 te hoog moet blijven
+const ALARM_TZ      = "Europe/Brussels";
+// dir "laag" = alarm onder limit, herstel vanaf limit + hyst; "hoog" = alarm boven limit, herstel onder limit - hyst
+const ALARM_CHECKS = [
+  { id: "koud", label: "Temperatuur", unit: "°C",  dir: "laag", limit: 10,   hyst: 1.5, val: function (d) { return roomTemp_(d); } },
+  { id: "vocht", label: "Vocht",      unit: "%",   dir: "hoog", limit: 80,   hyst: 5,   val: function (d) { return alarmNum_(d.h); } },
+  { id: "co2",  label: "CO2",         unit: "ppm", dir: "hoog", limit: 2000, hyst: 200, val: function (d) { return alarmNum_(d.k); }, minutes: ALARM_CO2_MIN }
+];
+
+function alarmNum_(v) {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(String(v).replace(",", "."));
+  return (isFinite(n) && n !== 0) ? n : null;   // 0 = geen betrouwbare meting
+}
+function roomTemp_(d) {   // zoals de RPi: DS18B20, anders DHT22, anders SCD41
+  const ok = function (v) { v = alarmNum_(v); return (v !== null && v >= -10 && v <= 40) ? v : null; };
+  const f = ok(d.f), e = ok(d.e), al = ok(d.al);
+  return f !== null ? f : (e !== null ? e : al);
+}
+function alarmFmt_(v, unit) { return v === null ? "—" : (unit === "°C" ? v.toFixed(1).replace(".", ",") : Math.round(v)) + " " + unit; }
+function alarmNow_() { return Utilities.formatDate(new Date(), ALARM_TZ, "yyyy-MM-dd HH:mm"); }
+function alarmSend_(subject, body) { MailApp.sendEmail(ALARM_MAIL, subject, body); }
+function roomKey_(room) { return String(room || "?").replace(/[^A-Za-z0-9_-]/g, "_") + "_"; }
+function alarmValues_(d) {
+  return ALARM_CHECKS.map(function (c) { return c.label + ": " + alarmFmt_(c.val(d), c.unit); }).join("\n");
+}
+
+function roomAlarm_(data) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const now = Date.now();
+    const room = String(data.room || "?");
+    const rk = roomKey_(room);
+    props.setProperty(rk + "lastPost", String(now));
+    props.setProperty(rk + "name", room);
+    if (props.getProperty(rk + "nodata_active") === "1") {
+      props.deleteProperty(rk + "nodata_active");
+      props.deleteProperty(rk + "nodata_last");
+      alarmSend_("✅ " + room + " stuurt weer gegevens", "De kamer stuurt weer gegevens (" + alarmNow_() + ").");
+    }
+    ALARM_CHECKS.forEach(function (c) {
+      const v = c.val(data);
+      if (v === null) return;
+      const bad = c.dir === "laag" ? v < c.limit : v > c.limit;
+      const good = c.dir === "laag" ? v >= c.limit + c.hyst : v < c.limit - c.hyst;
+      const active = props.getProperty(rk + "al_" + c.id) === "1";
+      const last = Number(props.getProperty(rk + "last_" + c.id) || 0);
+      if (bad) {
+        if (c.minutes) {   // moet een tijd aanhouden
+          let since = Number(props.getProperty(rk + "since_" + c.id) || 0);
+          if (!since) { since = now; props.setProperty(rk + "since_" + c.id, String(now)); }
+          if (now - since < c.minutes * 60000) return;
+        }
+        if (!active || (now - last) >= ALARM_PAUSE_H * 3600000) {
+          const grens = (c.dir === "laag" ? "onder " : "boven ") + c.limit + " " + c.unit + (c.minutes ? " (al " + c.minutes + " min)" : "");
+          alarmSend_("⚠️ " + room + ": " + c.label + " " + alarmFmt_(v, c.unit) + " (" + grens + ")",
+            c.label + " is " + grens + ".\n\n" + alarmValues_(data) + "\n\nTijdstip: " + alarmNow_() +
+            "\nVolgende mail voor dit alarm na " + ALARM_PAUSE_H + " uur.");
+          props.setProperty(rk + "al_" + c.id, "1");
+          props.setProperty(rk + "last_" + c.id, String(now));
+        }
+      } else {
+        if (!bad) props.deleteProperty(rk + "since_" + c.id);
+        if (active && good) {
+          alarmSend_("✅ " + room + ": " + c.label + " weer " + alarmFmt_(v, c.unit),
+            c.label + " is weer in orde.\n\n" + alarmValues_(data) + "\n\nTijdstip: " + alarmNow_());
+          props.deleteProperty(rk + "al_" + c.id);
+          props.deleteProperty(rk + "last_" + c.id);
+        }
+      }
+    });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function controleGeenGegevens() {   // tijd-trigger (elke 10 min), gemaakt door Installeren
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const all = props.getProperties();
+    const now = Date.now();
+    Object.keys(all).forEach(function (key) {
+      if (!/_lastPost$/.test(key)) return;
+      const rk = key.slice(0, -"lastPost".length);
+      const room = all[rk + "name"] || rk.slice(0, -1);
+      const lastPost = Number(all[key] || 0);
+      if (!lastPost) return;
+      const min = (now - lastPost) / 60000;
+      if (min < NODATA_MIN) return;
+      const active = all[rk + "nodata_active"] === "1";
+      const last = Number(all[rk + "nodata_last"] || 0);
+      if (!active || (now - last) >= ALARM_PAUSE_H * 3600000) {
+        alarmSend_("⚠️ " + room + " stuurt geen gegevens meer",
+          "Laatste gegevens: " + Utilities.formatDate(new Date(lastPost), ALARM_TZ, "yyyy-MM-dd HH:mm") +
+          " (" + Math.floor(min) + " min geleden).\nMogelijke oorzaken: stroom, Wi-Fi, de controller of het Dashboard dat logt.\n\nTijdstip: " + alarmNow_());
+        props.setProperty(rk + "nodata_active", "1");
+        props.setProperty(rk + "nodata_last", String(now));
+      }
+    });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Testmails sturen: 1 proefmail + 1 alarm (koud) voor kamer "TEST"; ruimt daarna op.
+function testmailsSturen() {
+  alarmSend_("Rooms: proefmail", "Proefmail van het alarmscript (" + alarmNow_() + ").\n\nGrenzen: geen gegevens > " + NODATA_MIN +
+    " min, temperatuur < 10 °C, vocht > 80 %, CO2 > 2000 ppm gedurende " + ALARM_CO2_MIN + " min. Max. 1 mail per " + ALARM_PAUSE_H + " u per alarm.");
+  roomAlarm_({ room: "TEST", f: 8.5, h: 50, k: 600 });
+  const props = PropertiesService.getScriptProperties();
+  Object.keys(props.getProperties()).forEach(function (k) { if (k.indexOf("TEST_") === 0) props.deleteProperty(k); });
+  melding_("2 testmails verstuurd naar " + ALARM_MAIL + " (proef, te koud). Testtoestand gewist.");
+}
+
+// Alarmen wissen: alle alarmtoestand op nul (na een storing of tests).
+function alarmenWissen() {
+  PropertiesService.getScriptProperties().deleteAllProperties();
+  melding_("Alle alarmtoestand gewist.");
 }
 
 
