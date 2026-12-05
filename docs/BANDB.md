@@ -59,7 +59,7 @@ Buitenlicht N2, E1, E2 via **drie 24V-drivers van 300 mA** (één per LED-paar).
 8. **Zekering van het fix-draadje** plaatsen: 12V meten op het fix-draadje van elke Powerpixel. Er mag geen lamp branden.
 9. **Lampzekeringen één voor één** plaatsen: geen lamp mag vanzelf aangaan. Per kring Maartens schakelaar testen (aan/uit).
 10. **24V-zekering** plaatsen: kijken hoe de drivers reageren zonder PWM-signaal (uit, of volledig aan?).
-11. **Eerst de B&B-ESP32** insteken, geflasht met de laatste ROOM-sketch (nieuw bord: `…_VOLLEDIG.bin`). `/json` nakijken. In `/settings`: kamernaam, IP .75, MOV2, SCD41 en thermostaatcontact aan; pixels zoals in §2. Elke Powerpixel apart testen. Diagnose → eenmaal "Ongebruikte NVS-gegevens wissen". SCD41 kalibreren ([aansluitingen §3](aansluitingen.md#3-bij-elke-nieuwe-scd41)). Op het Dashboard R-BandB op **actief** zetten (logging). Config downloaden naar `bin/BandB_config_<datum>.json`.
+11. **Eerst de B&B-ESP32** insteken, geflasht met de laatste ROOM-sketch (nieuw bord: `…_VOLLEDIG.bin`). `/json` nakijken. In `/settings`: kamernaam, IP .75, MOV2, SCD41 en thermostaatcontact aan; pixels zoals in §2. Elke Powerpixel apart testen. Vermogen per kring (W) invullen zodra het gemeten is. Diagnose → eenmaal "Ongebruikte NVS-gegevens wissen". SCD41 kalibreren ([aansluitingen §3](aansluitingen.md#3-bij-elke-nieuwe-scd41)). Op het Dashboard R-BandB op **actief** zetten (logging). Config downloaden naar `bin/BandB_config_<datum>.json`.
 12. Dan de **ACCESS3-ESP32** insteken: PWM E, PWM N2, PIR E, PIR N2 en de reeds testen.
 13. Na **een uur** branden: Powerpixels, drivers en zekeringhouders voelen, schroefklemmen natrekken; **12 V meten op het bord met alle lampen aan** (spanningsval over de kabel uit de kelder).
 

@@ -1,6 +1,6 @@
 # ROOM-standaard (Zarlar)
 
-*v1.7 — 28 nov 2026 — Filip Delannoy (FiDel). Status: **vastgelegd**.*
+*v1.8 — 5 dec 2026 — Filip Delannoy (FiDel). Status: **vastgelegd**.*
 
 Elke room in Zarlardinge gebruikt **dezelfde hardware en dezelfde sketch**. Dit document legt vast wat er in een room zit en wat er bewust níet in zit. Het is het antwoord op jaren "feature creep": telkens een nieuwe sensor op de Photon-rooms deed hard- en software steeds verder uit elkaar lopen.
 
@@ -98,13 +98,14 @@ De pinnen van RoomSense en Option die niet voor de kern of de opties gebruikt wo
 ## 2. Software: één sketch
 
 - **Eén sketch** `ESP32_C6_ROOM` voor alle rooms. Kamernaam, pixels, sensoren en opties stel je per controller in via `/settings`.
-- **Vast IP** per room, Apple Home via de RPi-bridge (geen Matter op de ESP32), logging via het Dashboard naar de Sheet (de room post zelf niets).
+- **Vast IP** per room, Apple Home via de RPi-bridge (geen Matter op de ESP32), logging via het Dashboard naar de Sheet (de room post zelf niets), waarschuwingsmails vanuit de Sheet.
 - **Pixels:** elke pixel heeft een modus (manueel · beweging MOV1 · beweging MOV2 · nachtlampje) en optioneel een eigen kleur, in `/settings`. Een Powerpixel met parallelle kanalen krijgt eigen kleur wit. De effectstrook heeft één modus, één effect en één kleur.
+- **Vermogen per lamp** (W bij vol aan) invullen in `/settings`, best gemeten op de zekering van de kring. Daarmee toont de room het vermogen nu en telt hij het verbruik (kWh).
 - **Configbestand per room** (`/settings` → Downloaden) in `bin/`: een defecte controller is zo snel vervangen ([CONTROLLER_VERVANGEN](CONTROLLER_VERVANGEN.md)).
 - **WiFi:** blijft zelf herverbinden; zonder router een nood-AP `ROOM-<naam>` (192.168.4.1) met normale werking; bereikbaar als `<kamernaam>.local`. Vast IP onder .100 (buiten de DHCP-reeks).
 - **DHT22 met de eigen uitlezing** van de sketch, nooit met de Adafruit-DHT-bibliotheek (interrupt-watchdog-herstarts).
 - **Overstap van een oude sketch (met Matter):** na de eerste flash in `/settings` → Diagnose eenmaal "Ongebruikte NVS-gegevens wissen".
-- **`/json` is een contract.** Keys en bedieningsadressen wijzigen alleen met uitdrukkelijk akkoord (Dashboard, Portal, RPi-bridge en Sheet hangen ervan af). Nieuwe keys komen achteraan.
+- **`/json` is een contract.** Keys en bedieningsadressen wijzigen alleen met uitdrukkelijk akkoord (Dashboard, Portal, RPi-bridge en Sheet hangen ervan af). Een nieuwe sleutel komt in zijn groep (temperaturen, verlichting, …); de Sheet-kolommen volgen.
 - **Een uitgeschakelde optie** voert geen code uit, maar haar `/json`-keys blijven bestaan (waarde 0 of leeg). Zo blijven Dashboard en Sheet voor elke room gelijk.
 
 ## 3. Spelregels tegen feature creep
@@ -116,4 +117,4 @@ De pinnen van RoomSense en Option die niet voor de kern of de opties gebruikt wo
 
 ## 4. Historiek
 
-v1.0 (6/11/2026) eerste vastgelegde standaard · v1.1 TSL2561 nooit meer op een room · v1.2 USB-poort "UART", I2C-pull-ups, eigen DHT22-uitlezing · v1.3 regels voor Powerpixels · v1.4 zekering per kring op maat · v1.5 GP3 = Generic ADC, LDR 100 = licht, WiFi en mDNS · v1.6 pixelmodi en eigen kleur · **v1.7 (28/11)** effectstrook, configbestand, opgekuist.
+v1.0 (6/11/2026) eerste vastgelegde standaard · v1.1 TSL2561 nooit meer op een room · v1.2 USB-poort "UART", I2C-pull-ups, eigen DHT22-uitlezing · v1.3 regels voor Powerpixels · v1.4 zekering per kring op maat · v1.5 GP3 = Generic ADC, LDR 100 = licht, WiFi en mDNS · v1.6 pixelmodi en eigen kleur · v1.7 effectstrook, configbestand · **v1.8 (5/12)** vermogen per lamp, waarschuwingsmails.

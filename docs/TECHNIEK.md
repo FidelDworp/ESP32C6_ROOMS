@@ -8,7 +8,7 @@ Gemeenschappelijk voor alle rooms. Wat er in een room zit (pinnen, opties): [ROO
 
 **USB:** voeding, eerste flash en seriële monitor (115200) via de poort **"UART"** van de devkit, nooit via "USB" (IO12/IO13 zijn shield-pinnen).
 
-**OTA:** enkel `ESP32_C6_ROOM.ino.bin` (niet `.bootloader`, `.partitions`, `.merged` of `…_VOLLEDIG`; vanaf v3.15 weigert `/update` die op naam en op inhoud: byte 0 = `0xE9`, byte 32 = magic `0xABCD5432`, anders "geen firmwarebestand", vóór er iets geschreven wordt) op `http://<ip>/update`, of de `.bin` uit `bin/`. De pagina toont een voortgangsbalk, meldt "Terug online" en gaat naar `/advanced`.
+**OTA:** enkel `ESP32_C6_ROOM.ino.bin` (of de `.bin` uit `bin/`) op `http://<ip>/update`. De pagina toont een voortgangsbalk, meldt "Terug online" en gaat naar `/advanced`. Een volledig bestand (`…_VOLLEDIG`, `.merged`, `.bootloader`, `.partitions`) kan via OTA het bord onopstartbaar maken: `/update` weigert het op naam en op inhoud (byte 32 = magic `0xABCD5432`), vóór er iets geschreven wordt.
 
 **Van op afstand** (Mac via mobiele data + Tailscale; **niet** via de wifi in Nieuwpoort, die gebruikt ook 192.168.0.x):
 ```
@@ -17,11 +17,11 @@ ls -l ~/Downloads/room.bin
 curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 ```
 
-**Nieuw bord zonder Arduino IDE:** `bin/…_VOLLEDIG.bin` (bootloader + partitietabel + firmware) op adres `0x0` via https://espressif.github.io/esptool-js/ in Chrome/Edge, zie [CONTROLLER_VERVANGEN](CONTROLLER_VERVANGEN.md). `…_VOLLEDIG.bin` = de `.merged.bin` ingekort tot het einde van de firmware.
+**Nieuw bord zonder Arduino IDE:** `bin/…_VOLLEDIG.bin` (bootloader + partitietabel + firmware) op adres `0x0` via https://espressif.github.io/esptool-js/ in Chrome/Edge, zie [CONTROLLER_VERVANGEN](CONTROLLER_VERVANGEN.md).
 
 **Nieuwe room of overstap van een oude sketch:** `/settings` → Diagnose → eenmaal "Ongebruikte NVS-gegevens wissen".
 
-**In de Claude-sessie** (geen ctags): `python3 tools/gen_protos.py ESP32_C6_ROOM/ESP32_C6_ROOM.ino /tmp/bp/ESP32_C6_ROOM/ESP32_C6_ROOM.ino` (kopie met prototypes vóór de eerste functie; `partitions.csv` en `landing.h` meekopiëren), daarna `arduino-cli compile --fqbn esp32:esp32:esp32c6:FlashSize=16M,PartitionScheme=custom,CDCOnBoot=default --build-property "runtime.tools.ctags.path=<lege map>" --output-dir /tmp/rout /tmp/bp/ESP32_C6_ROOM`. Structs en macro's bovenaan de sketch, vóór de prototypes. JavaScript nakijken met `node --check`.
+**In een Claude-sessie** (arduino-cli zonder ctags): de map kopiëren, prototypes vóór de eerste functie zetten (`tools/gen_protos.py <in.ino> <out.ino>`), dan `arduino-cli compile --fqbn esp32:esp32:esp32c6:FlashSize=16M,PartitionScheme=custom,CDCOnBoot=default --build-property "runtime.tools.ctags.path=<lege map>"`. Structs en macro's staan daarom bovenaan de sketch. JavaScript in de pagina's nakijken met `node --check`; `…_VOLLEDIG.bin` = `.merged.bin` ingekort tot het einde van de firmware.
 
 ## 2. Pagina's en adressen
 
@@ -46,13 +46,12 @@ curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 - **Verwarming:** effectief setpoint `ak` = max(setpoint, dauwpunt + marge) als de dauwpuntbeveiliging aan staat, nooit onder het minimum setpoint; hysterese (standaard 1,0 °C); altijd uit vanaf 30 °C. Bij Thuis + thermostaatcontact volgt hij de thermostaat of de dauwpuntbeveiliging.
 - **Ventilatie:** volgens CO2 van de SCD41 (0 % bij 400, 100 % bij 1200 ppm, instelbaar).
 - **Licht (LDR):** elke 2 s gelezen en uitgevlakt; "donker" onder de drempel, "licht" pas boven drempel + 5, een wissel pas na 10 s stabiel.
-- **Pixels:** max. 20 gewone pixels/Powerpixels, elk met naam, modus (manueel · beweging MOV1 · beweging MOV2 · nachtlampje) en optioneel een eigen kleur. Bed-modus houdt beweging- en nachtlampjes uit. Variabelen: `px_mode[]`, `px_ovr[]`, `px_col[]`; NVS `px_modes`, `px_ovr`, `px_cols`; tik via `pxTap()`.
+- **Pixels:** max. 20 gewone pixels/Powerpixels, elk met naam, modus (manueel · beweging MOV1 · beweging MOV2 · nachtlampje) en optioneel een eigen kleur. Bed-modus houdt beweging- en nachtlampjes uit. Tik (landingspagina, `/advanced`, Portal) via `pxTap()`: beweging = automatisch ↔ altijd aan, nachtlampje = handmatig tot de volgende dag/nacht-wissel, manueel = aan/uit.
 - **Effectstrook:** na de gewone pixels op dezelfde datalijn één strook van 0–300 pixels, zonder instellingen per pixel: modus zoals een pixel, effect (vast, samen ademen, één voor één ademen, looplicht, regenboog, kleurwissel), kamerkleur of eigen kleur, snelheid 2–60 s per golf, helderheid, **max. stroom** (A, standaard 4; afzwakking op basis van 60 mA per pixel bij vol wit). ±40 beelden/s, ±25 boven 100 pixels. Voor tegels, tik, `t` en `u` is de strook één lamp met index `FXI` = aantal gewone pixels. NVS: blob `fx` (`FxCfg`).
-- **Vermogen per lamp** (v3.18): in `/settings` W bij vol aan per pixel en voor de hele strook (vol wit); NVS-blob `px_watt` (31 × 0,1 W, [30] = strook). `/advanced` toont per lamp W × hoogste kanaal/255 (strook: gemiddelde van het huidige beeld) en het totaal, live via `/watt` (v3.19).
-- **kWh-teller** (v3.20): elke seconde W × tijd per lamp opgeteld (`kwh_wh[31]`, [30] = strook); NVS `kwh_px` en `kwh_rst` om het kwartier (`KWH_SAVE_MS`) en vóór elke geplande herstart; bij een panne max. 15 min verlies. Knop "Op 0" met de datum van de browser (geen klok in de ROOM). Niet teruggezet uit het configbestand.
+- **Vermogen en verbruik:** per lamp het vermogen bij vol aan (W, in `/settings`; strook = vol wit). Vermogen nu = W × hoogste kanaal/255 (strook: gemiddelde van het beeld), dus dimmen en effecten tellen mee. Elke seconde opgeteld tot kWh per lamp; bewaard in NVS om het kwartier en vóór elke geplande herstart (bij een panne max. 15 min verlies). Knop "Op 0" op `/advanced`, met de datum van de browser (de ROOM heeft geen klok). De teller gaat niet mee in het configbestand. `/json` `pw` en `kwh`; per lamp live via `/watt`. Som van de kamers is te vergelijken met de P1-meter.
 - **Generic ADC** op GP3 (IO2), in volt, met bijnaam en factor.
 - **WiFi:** zelf herverbinden (elke 30 s; herstart na 15 min zonder WiFi). Zonder router een **nood-AP** `ROOM-<naam>` (192.168.4.1) met normale werking; zolang er iemand op zit, zoekt hij niet naar de router. Setupmodus (nog geen SSID) = enkel AP, zonder metingen of verwarming (`ap_mode_active`; nood-AP = `ap_rescue`). mDNS-naam uit de kamernaam. Vast IP: DNS = router + 8.8.8.8, elke minuut nagekeken. Geen SNTP: datum en tijd in de kop komen van de browser.
-- **Betrouwbaarheid:** veilige OTA, herstartgeschiedenis met de laatste stap (`crumbW`), DS18B20 niet-blokkerend.
+- **Betrouwbaarheid:** veilige OTA (afgebroken upload opgeruimd, volledige bestanden geweigerd), herstartgeschiedenis met de laatste stap (`crumbW`), DS18B20 niet-blokkerend.
 
 ## 4. Regels in de code
 
@@ -65,7 +64,11 @@ curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 
 ## 5. `/json` (contract)
 
-Volgorde sinds v3.17 in groepen: identiteit (`a`) · temperaturen (`f`, `ah`–`ao`, `ag`, `e`, `al`) · vocht en lucht (`h`, `am`, `i`, `j`, `k`, `g`) · verwarming (`c`, `ak`, `b`, `d`, `v`) · licht en beweging (`m`, `o`, `w`–`z`) · verlichting (`t`, `u`, `q`–`s`, `p`, `pw`, `kwh`) · in/uitgangen (`ar`) · diagnose (`ac`–`af`). De Sheet-kolommen volgen dezelfde volgorde (script v1.8); lezers zoeken op sleutel, niet op plaats. Keys en bedieningsadressen wijzigen alleen met uitdrukkelijk akkoord: Dashboard, Portal, RPi-bridge en Sheet hangen ervan af. Nieuwe keys komen achteraan. Een uitgeschakelde optie houdt haar keys (0 of leeg).
+Volgorde in groepen: identiteit (`a`) · temperaturen (`f`, `ah`–`ao`, `ag`, `e`, `al`) · vocht en lucht (`h`, `am`, `i`, `j`, `k`, `g`) · verwarming (`c`, `ak`, `b`, `d`, `v`) · licht en beweging (`m`, `o`, `w`–`z`) · verlichting (`t`, `u`, `q`–`s`, `p`, `pw`, `kwh`) · in/uitgangen (`ar`) · diagnose (`ac`–`af`). De Sheet-kolommen volgen dezelfde volgorde.
+
+- **Contract:** sleutels en bedieningsadressen wijzigen alleen met uitdrukkelijk akkoord (Dashboard, Portal, RPi-bridge en Sheet hangen ervan af). Een nieuwe sleutel komt in zijn groep; alle lezers zoeken op sleutel, niet op plaats.
+- **Lengte:** het Dashboard leest max. 699 tekens (`last_json[700]`); nu ±330.
+- Een uitgeschakelde optie houdt haar sleutels (0, leeg of `null`).
 
 | Key | Inhoud | Key | Inhoud |
 |---|---|---|---|
@@ -89,16 +92,16 @@ Volgorde sinds v3.17 in groepen: identiteit (`a`) · temperaturen (`f`, `ah`–`
 ## 6. Configuratie bewaren en terugzetten
 
 `/settings` → "Configuratie bewaren":
-- **Bekijken / Downloaden:** `/config.json` overloopt alle sleutels van NVS `room-config` (met `nvs_entry_find`), met label, in de volgorde van `/settings`. Wachtwoorden als `***`, blobs (`px_cols`, `fx`) als hex. Download = `<kamer>_config_<datum>.json` → in `bin/` zetten. Na elke wijziging in `/settings` opnieuw downloaden.
-- **Terugzetten:** de browser leest het bestand, toont een voorbeeld en stuurt `sleutel<TAB>waarde`-regels naar `POST /config_restore`. De controller schrijft met het type uit `CFG_LABELS` en herstart. Niet teruggezet: wachtwoorden, Wi-Fi-naam, DS18B20-adressen en -aantal, sleutels zonder label.
+- **Bekijken / Downloaden:** `/config.json` overloopt alle sleutels van NVS `room-config`, met label, in de volgorde van `/settings`. Wachtwoorden als `***`, blobs (`px_cols`, `px_watt`, `fx`) als hex. Download = `<kamer>_config_<datum>.json` → in `bin/` zetten. Na elke wijziging in `/settings` opnieuw downloaden.
+- **Terugzetten:** de browser leest het bestand, toont een voorbeeld en stuurt `sleutel<TAB>waarde`-regels naar `POST /config_restore`. De controller schrijft met het type uit `CFG_LABELS` en herstart. Niet teruggezet: wachtwoorden, Wi-Fi-naam, DS18B20-adressen en -aantal, de kWh-teller, sleutels zonder label.
 
 ## 7. Google Sheet en Apps Script
 
 Sheet "R-ROOMS Log" (`1UiaexdpgpL3XjPWHNdMEbJ18_H9yp1w_VN8VBdVCpY0`), tabblad **"Data"**, Apps Script v1.11 (`GoogleScript/ROOM_GoogleScript.gs`), met menu **"Rooms"** in de Sheet: *Installeren / herstellen* (koppen, opmaak, kamerlijst, filter ALL, trigger elke 10 min; data blijft) · *Kamerlijst herbouwen* (namen uit kolom C) · *Testmails sturen* · *Alarmen wissen*. Het **Dashboard** (`.60`) haalt `/json` op en post elke 5 min één rij per room; de room post zelf niets. Een nieuwe room verschijnt pas als hij op het Dashboard → `/settings` op **actief** staat. Kamerfilter: keuzelijst in **C1** (ALL of één kamer; verbergt rijen, wist niets), filter vanaf rij 1 zodat de knopjes in de zwarte balk staan; ontbrekende meting of `null` = lege cel; nieuwste rij onderaan.
 - **Grafiek voor één kamer:** (a) grafiek op een ander tabblad van kolom A + de meting (bv. Q = CO₂) volgt de keuze in C1, als "Verborgen en gefilterde gegevens weergeven" uit staat; of (b) vast per kamer: nieuw tabblad met `=QUERY(Data!A3:Q; "select A, Q where C = 'Eetplaats'"; 0)` in A1 en daarop een lijndiagram.
 - **Waarschuwingsmails** (v1.11) naar filip.delannoy@gmail.com, per kamer: geen gegevens > 30 min (controle elke 10 min) · temperatuur < 10 °C (herstel vanaf 11,5) · vocht > 80 % (herstel onder 75) · CO₂ > 2000 ppm gedurende 30 min (herstel onder 1800). Herstelmail; max. 1 mail per 6 u per alarm; lege of 0-waarden geven geen alarm. Toestand in de Script Properties (*Alarmen wissen* zet alles op nul). Grenzen bovenaan het alarmblok in het script (`ALARM_CHECKS`).
-- **Kolommen** in groepsvolgorde (v1.8), zoals `/json`: A Tijdstempel · B Uptime · C Kamer · D–L temperaturen · M–R vocht en lucht (Q = CO₂) · S–W verwarming · X–AC licht en beweging · AD–AK verlichting (AJ Vermogen, AK Verbruik) · AL–AO GP1–GP4 · AP–AS diagnose. `herschikKolommen_` verplaatst bestaande kolommen met hun data (vanzelf bij een post of via Installeren / herstellen).
-- **Kolom "Licht LDR":** vóór 22/11 21:07 = 100 donker, erna = 100 licht. 
+- **Kolommen** in de volgorde van `/json`: A Tijdstempel · B Uptime · C Kamer · D–L temperaturen · M–R vocht en lucht (Q = CO₂) · S–W verwarming · X–AC licht en beweging · AD–AK verlichting (AJ Vermogen, AK Verbruik) · AL–AO GP1–GP4 · AP–AS diagnose. Een nieuwe kolom in `COLUMNS` zetten volstaat: `herschikKolommen_` voegt hem in en verplaatst de bestaande kolommen met hun data (vanzelf bij een post of via Installeren / herstellen). Grafieken op andere tabbladen volgen mee (tabblad "CO2-Vent" = Q en R).
+- **Oude data:** "Licht LDR" vóór 22/11 21:07 = 100 donker, erna 100 licht. "Pixel mode" vóór 5/12 is een getal (nullen vooraan verloren). Rijen vóór 20/11: tabblad "Archief v1.5".
 - **Script wijzigen:** Implementeren → Implementaties beheren → potlood → **Nieuwe versie** (nooit "Nieuwe implementatie": dan verandert de URL). Daarna de Sheet herladen (menu). Na een kolomwijziging: menu Rooms → Installeren / herstellen.
 
 ## 8. Netwerk

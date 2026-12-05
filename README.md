@@ -1,13 +1,13 @@
 # ESP32C6_ROOMS — Zarlar ROOM-controllers
 
-De room-controllers van de Zarlar-thuisautomatisering in Zarlardinge. Elke room heeft een ESP32-C6 op het Zarlar shield, en alle rooms gebruiken **één sketch**. Die regelt verwarming en ventilatie, bedient de lampen (pixels, Powerpixels en een effectstrook) en meet temperatuur, vocht, CO2, beweging en licht. Wat per room verschilt, zijn **keuzes in `/settings`**, geen aparte sketches. Apple Home loopt via de RPi-bridge. Het Dashboard logt elke 5 minuten naar de Google Sheet "R-ROOMS Log".
+De room-controllers van de Zarlar-thuisautomatisering in Zarlardinge. Elke room heeft een ESP32-C6 op het Zarlar shield, en alle rooms gebruiken **één sketch**. Die regelt verwarming en ventilatie, bedient de lampen (pixels, Powerpixels en een effectstrook) en meet temperatuur, vocht, CO2, beweging en licht. Wat per room verschilt, zijn **keuzes in `/settings`**, geen aparte sketches. Apple Home loopt via de RPi-bridge. Het Dashboard logt elke 5 minuten naar de Google Sheet "R-ROOMS Log", die mailt als een kamer te koud, te vochtig of te benauwd wordt of niets meer stuurt.
 
-## Stand (28/11/2026)
+## Stand (5/12/2026)
 
 | Controller | Adres | Stand |
 |---|---|---|
 | **Eetplaats** (room80, testbord met alle sensoren) | `192.168.0.80` · http://eetplaats.local/ | **v3.20** |
-| **B&B** | `192.168.0.75` | hardware gebouwd 28/11, opstarten volgens [BANDB](docs/BANDB.md) |
+| **B&B** | `192.168.0.75` | kast klaar 5/12, aansluiten en opstarten volgens [BANDB](docs/BANDB.md) |
 | Badkamer · Inkom · Keuken · Wasplaats · Zitplaats | `.76` · `.77` · `.78` · `.79` · `.81` | nog op de Photon; overstap volgens [aansluitingen](docs/aansluitingen.md) |
 
 **Firmware:** `bin/ESP32_C6_ROOM_v3.20.ino.bin` (OTA via `http://<ip>/update`), v3.19 als terugval, `…_v3.20_VOLLEDIG.bin` voor een nieuw bord via de browser (**nooit** via OTA; vanaf v3.15 weigert `/update` het).
@@ -37,11 +37,11 @@ Zoals ze nu in `/settings` staan. De volledige lijst staat in de configbestanden
 | Document | Voor wie | Inhoud |
 |---|---|---|
 | [`docs/ROOM_STANDAARD.md`](docs/ROOM_STANDAARD.md) | FiDel, Maarten | **Wat er in een room zit** (en wat bewust niet): pinnen, opties, Powerpixels, generieke I/O, spelregels tegen feature creep |
-| [`docs/BANDB.md`](docs/BANDB.md) | FiDel, Maarten | **B&B:** lichtkringen en Powerpixels, zekeringen, voedingen, montage- en opstartplan, ACCESS3 op hetzelfde bord |
+| [`docs/BANDB.md`](docs/BANDB.md) | FiDel, Maarten | **B&B:** lichtkringen en Powerpixels, zekeringen, voedingen, montage- en opstartplan, ACCESS3 op hetzelfde bord, schema en foto's |
 | [`docs/aansluitingen.md`](docs/aansluitingen.md) | FiDel | **Overstap van de andere Photon-rooms:** wat per room aangesloten wordt, ombouw, meten vóór aansluiten, nieuwe SCD41 |
 | [`docs/CONTROLLER_VERVANGEN.md`](docs/CONTROLLER_VERVANGEN.md) | **Maarten**, iedereen | **Defecte controller vervangen**, zonder programmeerkennis (firmware via de browser, configbestand terugzetten) |
 | [`docs/TECHNIEK.md`](docs/TECHNIEK.md) | FiDel, Claude | Compileren en OTA, pagina's, wat de sketch doet, `/json`-sleutels, Sheet en Apps Script, config bewaren, netwerk, geleerde lessen |
-| [`docs/ROOMS_OVERDRACHT.md`](docs/ROOMS_OVERDRACHT.md) | Claude (nieuw gesprek) | Werkwijze, stand, plan en open punten |
+| [`docs/ROOMS_OVERDRACHT.md`](docs/ROOMS_OVERDRACHT.md) | Claude (nieuw gesprek) | Werkwijze, stand, **to-do** en wat nog te testen is |
 | [`docs/VERSIEGESCHIEDENIS.md`](docs/VERSIEGESCHIEDENIS.md) | FiDel, Claude | Alle versies van de sketch en het Apps Script |
 | `docs/Zarlar_Photon_inventaris_v3.xlsx` | FiDel | Bron: de Photon-sketches R1–R8 en hun pinnen |
 
