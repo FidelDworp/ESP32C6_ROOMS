@@ -12,7 +12,7 @@ Gemeenschappelijk voor alle rooms. Wat er in een room zit (pinnen, opties): [ROO
 
 **Van op afstand** (Mac via mobiele data + Tailscale; **niet** via de wifi in Nieuwpoort, die gebruikt ook 192.168.0.x):
 ```
-curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP32C6_ROOMS/main/bin/ESP32_C6_ROOM_v3.16.ino.bin
+curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP32C6_ROOMS/main/bin/ESP32_C6_ROOM_v3.17.ino.bin
 ls -l ~/Downloads/room.bin
 curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 ```
@@ -61,7 +61,7 @@ curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 
 ## 5. `/json` (contract)
 
-Keys en bedieningsadressen wijzigen alleen met uitdrukkelijk akkoord: Dashboard, Portal, RPi-bridge en Sheet hangen ervan af. Nieuwe keys komen achteraan. Een uitgeschakelde optie houdt haar keys (0 of leeg).
+Volgorde sinds v3.17 in groepen: identiteit (`a`) · temperaturen (`f`, `ah`–`ao`, `ag`, `e`, `al`) · vocht en lucht (`h`, `am`, `i`, `j`, `k`, `g`) · verwarming (`c`, `ak`, `b`, `d`, `v`) · licht en beweging (`m`, `o`, `w`–`z`) · verlichting (`t`, `u`, `q`–`s`, `p`) · in/uitgangen (`ar`) · diagnose (`ac`–`af`). De Sheet-kolommen volgen dezelfde volgorde (script v1.8); lezers zoeken op sleutel, niet op plaats. Keys en bedieningsadressen wijzigen alleen met uitdrukkelijk akkoord: Dashboard, Portal, RPi-bridge en Sheet hangen ervan af. Nieuwe keys komen achteraan. Een uitgeschakelde optie houdt haar keys (0 of leeg).
 
 | Key | Inhoud | Key | Inhoud |
 |---|---|---|---|
@@ -89,9 +89,10 @@ Keys en bedieningsadressen wijzigen alleen met uitdrukkelijk akkoord: Dashboard,
 
 ## 7. Google Sheet en Apps Script
 
-Sheet "R-ROOMS Log" (`1UiaexdpgpL3XjPWHNdMEbJ18_H9yp1w_VN8VBdVCpY0`), tabblad **"Data"**, Apps Script v1.7 (`GoogleScript/ROOM_GoogleScript.gs`), met menu **"Rooms"** in de Sheet: *Installeren / herstellen* (koppen, opmaak, kamerlijst, filter ALL; data blijft) en *Kamerlijst herbouwen* (namen uit kolom C). Het **Dashboard** (`.60`) haalt `/json` op en post elke 5 min één rij per room; de room post zelf niets. Een nieuwe room verschijnt pas als hij op het Dashboard → `/settings` op **actief** staat. Kamerfilter: keuzelijst in **C1** (ALL of één kamer; verbergt rijen, wist niets), filter vanaf rij 1 zodat de knopjes in de zwarte balk staan; ontbrekende meting of `null` = lege cel; nieuwste rij onderaan.
-- **Grafiek voor één kamer:** (a) grafiek op een ander tabblad van kolom A + de meting (bv. M = CO2) volgt de keuze in C1, als "Verborgen en gefilterde gegevens weergeven" uit staat; of (b) vast per kamer: nieuw tabblad met `=QUERY(Data!A3:M; "select A, M where C = 'Eetplaats'"; 0)` in A1 en daarop een lijndiagram.
-- **Kolom N "Licht LDR":** vóór 22/11 21:07 = 100 donker, erna = 100 licht. Kolom AK = `ak`.
+Sheet "R-ROOMS Log" (`1UiaexdpgpL3XjPWHNdMEbJ18_H9yp1w_VN8VBdVCpY0`), tabblad **"Data"**, Apps Script v1.8 (`GoogleScript/ROOM_GoogleScript.gs`), met menu **"Rooms"** in de Sheet: *Installeren / herstellen* (koppen, opmaak, kamerlijst, filter ALL; data blijft) en *Kamerlijst herbouwen* (namen uit kolom C). Het **Dashboard** (`.60`) haalt `/json` op en post elke 5 min één rij per room; de room post zelf niets. Een nieuwe room verschijnt pas als hij op het Dashboard → `/settings` op **actief** staat. Kamerfilter: keuzelijst in **C1** (ALL of één kamer; verbergt rijen, wist niets), filter vanaf rij 1 zodat de knopjes in de zwarte balk staan; ontbrekende meting of `null` = lege cel; nieuwste rij onderaan.
+- **Grafiek voor één kamer:** (a) grafiek op een ander tabblad van kolom A + de meting (bv. Q = CO₂) volgt de keuze in C1, als "Verborgen en gefilterde gegevens weergeven" uit staat; of (b) vast per kamer: nieuw tabblad met `=QUERY(Data!A3:Q; "select A, Q where C = 'Eetplaats'"; 0)` in A1 en daarop een lijndiagram.
+- **Kolommen** in groepsvolgorde (v1.8), zoals `/json`: A Tijdstempel · B Uptime · C Kamer · D–L temperaturen · M–R vocht en lucht (Q = CO₂) · S–W verwarming · X–AC licht en beweging · AD–AI verlichting · AJ–AM GP1–GP4 · AN–AQ diagnose. `herschikKolommen_` verplaatst bestaande kolommen met hun data (vanzelf bij een post of via Installeren / herstellen).
+- **Kolom "Licht LDR":** vóór 22/11 21:07 = 100 donker, erna = 100 licht. 
 - **Script wijzigen:** Implementeren → Implementaties beheren → potlood → **Nieuwe versie** (nooit "Nieuwe implementatie": dan verandert de URL). Daarna de Sheet herladen (menu). Na een kolomwijziging: menu Rooms → Installeren / herstellen.
 
 ## 8. Netwerk

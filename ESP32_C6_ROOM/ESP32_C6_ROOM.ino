@@ -1,4 +1,4 @@
-// ESP32-C6 ROOM v3.16 — 5 dec 2026 — zonder Matter
+// ESP32-C6 ROOM v3.17 — 5 dec 2026 — zonder Matter
 // Zarlar thuisautomatisering — Room controller, één sketch voor alle kamers (verschillen = /settings, NVS)
 // Filip Delannoy — Zarlardinge (BE) — repo FidelDworp/ESP32C6_ROOMS
 //
@@ -6,6 +6,8 @@
 //   schetsmap (Custom: nvs 20 KB, otadata 8 KB, app0/app1 6 MB, spiffs ~4 MB). Seriële monitor en eerste flash via de
 //   USB-C-poort "UART" (115200 baud); de poort "USB" (IO12/IO13) wordt niet gebruikt. Daarna alles via OTA (/update).
 //
+// v3.17 (5dec26):  /json in groepsvolgorde (identiteit · temperaturen · vocht/lucht · verwarming · licht/beweging ·
+//                 verlichting · in/uitgangen · diagnose); zelfde sleutels en waarden. Sheet: Apps Script v1.8.
 // v3.16 (5dec26):  /advanced geordend (zoals VAKANTIEHUIZEN v1.18b): VERWARMING EN VENTILATIE (bediening, regeling) ·
 //                 VERLICHTING · METINGEN (één tabel Temp/Vocht/CO2/Status: Regeling, DHT22, SCD41, elke DS18B20,
 //                 dauwpunt; live via id/data-k) · LICHT EN BEWEGING (LDR, MOV1/MOV2 met triggers/min, GP3) · CONTROLLER.
@@ -135,7 +137,7 @@ void releaseUsbPins() {
   usb_serial_jtag_ll_phy_enable_pad(false);
 }
 
-#define ROOM_VERSION "v3.16"  // v3.2: enige plaats met het versienummer
+#define ROOM_VERSION "v3.17"  // v3.2: enige plaats met het versienummer
 
 // v3.2: reden van de laatste herstart, leesbaar
 esp_reset_reason_t boot_reason = ESP_RST_UNKNOWN;
@@ -1202,86 +1204,67 @@ const char* getJSON() {
   if (pixels_num < 2) { pixel_mode_str[0] = pixel_mode_str[0] ? pixel_mode_str[0] : '0'; pixel_mode_str[1] = '0'; }
 
   static char json[840];   // v3.7: ruimte voor ah–ao; v3.8a: u tot 30 tekens
-  char e_buf[12], f_buf[12];   // v3.5: temperaturen als tekst ("21.3" of "null")
+  // v3.17: sleutels in groepsvolgorde (zelfde sleutels en waarden als voorheen; Sheet-kolommen in dezelfde volgorde)
+  char tb[6][12], e_buf[12], al_buf[12], ar_buf[16];
+  for (int i = 0; i < DS_MAX_SENSORS; i++)
+    jsonTemp(i == 0 ? temp_ds : (i < ds_count ? temp_ds_arr[i] : NAN), tb[i]);   // f = primaire, ah..ao = sensor 2..6
+  jsonTemp(temp_dht, e_buf);
+  snprintf(al_buf, sizeof(al_buf), "%.1f", scd_temp);
+  if (adc_enabled && !isnan(adc_volt)) snprintf(ar_buf, sizeof(ar_buf), "%.2f", adc_volt); else strcpy(ar_buf, "null");
   snprintf(json, sizeof(json),
     "{"
-    "\"a\":%lu,"      // uptime (s)
-    "\"b\":%d,"       // heating_on (0/1)
-    "\"c\":%d,"       // heating_setpoint (°C)
-    "\"d\":%d,"       // tstat_on (0/1)
-    "\"e\":%s,"       // temp_dht °C (Temp1 DHT22)  — v3.5: null als ongeldig
-    "\"f\":%s,"       // temp_ds °C  (Temp2 DS18B20 primair) — v3.5: null als ongeldig
-    "\"g\":%d,"       // vent_percent (%)
-    "\"h\":%d,"       // humi (%)  — NaN→0 via guard hieronder; zonder guard geeft (int)round(NaN) = INT_MAX
-    "\"i\":%.1f,"     // dew °C
-    "\"j\":%d,"       // dew_alert (0/1)
-    "\"k\":%d,"       // co2 (ppm)
-    "\"m\":%d,"       // light_ldr (0-100)
-    "\"o\":%d,"       // night (0/1)
-    "\"p\":%d,"       // bed (0/1)
-    "\"q\":%d,"       // neo_r (0-255)
-    "\"r\":%d,"       // neo_g (0-255)
-    "\"s\":%d,"       // neo_b (0-255)
-    "\"t\":\"P=%s\"," // pixel_on_str — P= prefix voorkomt getal-conversie in Sheets
-    "\"u\":\"%s\","   // pixel_mode_str
-    "\"v\":%d,"       // home_mode (0/1)
-    "\"w\":%d,"       // mov1_triggers (/min)
-    "\"x\":%d,"       // mov2_triggers (/min)
-    "\"y\":%d,"       // mov1_light (lamp aan 0/1)
-    "\"z\":%d,"       // mov2_light (lamp aan 0/1)
-    "\"ac\":%d,"      // wifi_rssi (dBm)
-    "\"ad\":%d,"      // free_heap (%)
-    "\"ae\":%u,"      // largest_block (KB)
-    "\"af\":%u,"      // min_free_heap (KB)
-    "\"ag\":%d",      // ds_count — geen trailing comma, DS-temps of } volgt
+    // identiteit
+    "\"a\":%lu,"                                    // uptime (s)
+    // temperaturen
+    "\"f\":%s,\"ah\":%s,\"ai\":%s,\"aj\":%s,\"an\":%s,\"ao\":%s,"   // DS18B20 primair + 2..6 (°C of null)
+    "\"ag\":%d,"                                    // aantal DS18B20
+    "\"e\":%s,"                                     // DHT22 (°C of null)
+    "\"al\":%s,"                                    // SCD41 temperatuur (°C, 0 = geen meting)
+    // vocht en lucht
+    "\"h\":%d,"                                     // vocht (%) — DHT22, anders SCD41; NaN-guard
+    "\"am\":%d,"                                    // SCD41 vocht (%)
+    "\"i\":%.1f,"                                   // dauwpunt (°C)
+    "\"j\":%d,"                                     // dauwpuntalarm (0/1)
+    "\"k\":%d,"                                     // CO2 (ppm)
+    "\"g\":%d,"                                     // ventilatie (%)
+    // verwarming
+    "\"c\":%d,"                                     // ingesteld setpoint (°C)
+    "\"ak\":%.1f,"                                  // effectief setpoint (°C)
+    "\"b\":%d,"                                     // verwarming vraagt (0/1)
+    "\"d\":%d,"                                     // thermostaatcontact (0/1)
+    "\"v\":%d,"                                     // thuis (0/1)
+    // licht en beweging
+    "\"m\":%d,"                                     // LDR (100 = licht)
+    "\"o\":%d,"                                     // nacht (0/1)
+    "\"w\":%d,\"x\":%d,"                            // MOV1/MOV2 triggers (/min)
+    "\"y\":%d,\"z\":%d,"                            // MOV1/MOV2-lamp brandt (0/1)
+    // verlichting
+    "\"t\":\"P=%s\","                               // stand per lamp — P= voorkomt getal-conversie in Sheets
+    "\"u\":\"%s\","                                 // per lamp: 1 = altijd aan / handmatig
+    "\"q\":%d,\"r\":%d,\"s\":%d,"                   // kamerkleur RGB
+    "\"p\":%d,"                                     // bed (0/1)
+    // algemene in- en uitgangen
+    "\"ar\":%s,"                                    // Generic ADC GP3 (V of null)
+    // diagnose
+    "\"ac\":%d,"                                    // WiFi RSSI (dBm)
+    "\"ad\":%d,"                                    // vrij geheugen (%)
+    "\"ae\":%u,"                                    // grootste blok (KB)
+    "\"af\":%u"                                     // laagste heap (KB)
+    "}",
     (unsigned long)uptime_sec,
-    heating_on, heating_setpoint, tstat_on,
-    jsonTemp(temp_dht, e_buf),   // v3.5: "21.3" of "null"
-    jsonTemp(temp_ds,  f_buf),
-    vent_percent,
-    isnan(humi) ? 0 : (int)round(humi),  // v2.7: NaN-guard — anders INT_MAX (2147483647) in JSON
-    isnan(dew)  ? 0.0f : dew,
-    dew_alert,
-    co2, light_ldr, night, bed,
-    (int)neo_r, (int)neo_g, (int)neo_b,
-    pixel_on_str, pixel_mode_str,
-    home_mode, mov1_triggers, mov2_triggers,
-    mov1_light, mov2_light,
+    tb[0], tb[1], tb[2], tb[3], tb[4], tb[5],
+    ds_count, e_buf, al_buf,
+    isnan(humi) ? 0 : (int)round(humi), scd_humi,
+    isnan(dew) ? 0.0f : dew, dew_alert, co2, vent_percent,
+    heating_setpoint, eff_setpoint, heating_on, tstat_on, home_mode,
+    light_ldr, night, mov1_triggers, mov2_triggers, mov1_light, mov2_light,
+    pixel_on_str, pixel_mode_str, (int)neo_r, (int)neo_g, (int)neo_b, bed,
+    ar_buf,
     (int)WiFi.RSSI(),
     (int)((ESP.getFreeHeap() * 100) / ESP.getHeapSize()),
     (unsigned)(ESP.getMaxAllocHeap() / 1024),
-    (unsigned)(ESP.getMinFreeHeap() / 1024),
-    ds_count
+    (unsigned)(ESP.getMinFreeHeap() / 1024)
   );
-
-  // Extra DS18B20 sensoren vanaf index 1 (index 0 = primair, zit al in "f")
-  // v3.7: ah, ai, aj, an, ao (sensor 2–6), altijd aanwezig; null als de sensor ontbreekt of ongeldig is
-  for (int i = 1; i < DS_MAX_SENSORS; i++) {
-    char ds_entry[24];
-    char t_buf[12];
-    snprintf(ds_entry, sizeof(ds_entry), ",\"%s\":%s", DS_JSON_KEY[i], jsonTemp(i < ds_count ? temp_ds_arr[i] : NAN, t_buf));
-    strncat(json, ds_entry, sizeof(json) - strlen(json) - 1);
-  }
-  // v3.4: SCD41 — al = temperatuur (°C), am = vocht (%); 0 = geen meting. Altijd achteraan.
-  {
-    char scd_entry[32];
-    snprintf(scd_entry, sizeof(scd_entry), ",\"al\":%.1f,\"am\":%d", scd_temp, scd_humi);
-    strncat(json, scd_entry, sizeof(json) - strlen(json) - 1);
-  }
-  // v3.5.2: ar = Generic ADC op GP3 in volt; null als hij uit staat
-  {
-    char adc_entry[24];
-    if (adc_enabled && !isnan(adc_volt)) snprintf(adc_entry, sizeof(adc_entry), ",\"ar\":%.2f", adc_volt);
-    else strcpy(adc_entry, ",\"ar\":null");
-    strncat(json, adc_entry, sizeof(json) - strlen(json) - 1);
-  }
-  // v3.8: ak = effectief setpoint (°C, 1 decimaal)
-  {
-    char ak_entry[20];
-    snprintf(ak_entry, sizeof(ak_entry), ",\"ak\":%.1f", eff_setpoint);
-    strncat(json, ak_entry, sizeof(json) - strlen(json) - 1);
-  }
-  strncat(json, "}", sizeof(json) - strlen(json) - 1);
 
   return json;  // v2.7: const char* — geen String-kopie op heap
 }

@@ -1,8 +1,12 @@
 // ============================================================
-// ROOM CONTROLLER DATA LOGGER - Google Apps Script v1.7
+// ROOM CONTROLLER DATA LOGGER - Google Apps Script v1.8
 // Ontvangt JSON-push van de Zarlar Dashboard (room controllers)
 // en logt naar Google Sheet, tabblad "Data" — één tabblad voor alle kamers.
 //
+// v1.8 (5dec26): kolommen in groepsvolgorde (identiteit · temperaturen · vocht/lucht · verwarming · licht/beweging ·
+//   verlichting · in/uitgangen · diagnose), zoals /json van ROOM v3.17. herschikKolommen_ verplaatst de bestaande
+//   kolommen met hun data (zoals VAKANTIEHUIZEN v1.5): vanzelf bij de eerste doPost, of via Installeren / herstellen.
+//   A Tijdstempel, B Uptime, C Kamer blijven staan (keuzelijst en filter ongewijzigd).
 // v1.7 (5dec26): menu "Rooms" in de Sheet (zoals VAKANTIEHUIZEN v1.6): Installeren / herstellen ·
 //   Kamerlijst herbouwen. Melding rechtsonder. archiveerEnNieuweKoppen weg (eenmalig voor v1.6);
 //   setupHeaders intern (setupHeaders_). Loggen, kolommen en filter ongewijzigd.
@@ -33,50 +37,58 @@ const ROOM_COL     = 3;               // kolom C = Kamer
 //   "leeg"  ontbrekend/null → lege cel (metingen)
 //   "tekst" ontbrekend → lege cel
 //   speciale keys: "_ts" (tijdstempel), "room", "t" (pixelstring)
-const COLUMNS = [
+const COLUMNS = [   // v1.8: groepsvolgorde, zelfde als /json van ROOM v3.17
+  // identiteit
   ["Tijdstempel",   "_ts",  "tekst"],  // A
   ["Uptime (s)",    "a",    "num0"],   // B
-  ["Kamer",         "room", "tekst"],  // C
-  ["HEAT",          "b",    "num0"],   // D
-  ["Set (°C)",      "c",    "num0"],   // E
-  ["TSTAT",         "d",    "num0"],   // F
-  ["Temp1 (°C)",    "e",    "leeg"],   // G  DHT22
-  ["Temp2 (°C)",    "f",    "leeg"],   // H  DS18B20 primair
-  ["Vent (%)",      "g",    "num0"],   // I
-  ["Vocht (%)",     "h",    "leeg"],   // J
-  ["Dauwpt (°C)",   "i",    "leeg"],   // K
-  ["Dew Alert",     "j",    "num0"],   // L
-  ["CO2 (ppm)",     "k",    "leeg"],   // M
-  ["Licht LDR",     "m",    "num0"],   // N
-  ["Nacht",         "o",    "num0"],   // O
-  ["Bed",           "p",    "num0"],   // P
-  ["R",             "q",    "num0"],   // Q
-  ["G",             "r",    "num0"],   // R
-  ["B",             "s",    "num0"],   // S
-  ["Pixels aan",    "t",    "tekst"],  // T
-  ["Pixel mode",    "u",    "tekst"],  // U
-  ["Thuis",         "v",    "num0"],   // V
-  ["MOV1",          "w",    "num0"],   // W
-  ["MOV2",          "x",    "num0"],   // X
-  ["MOV1 licht",    "y",    "num0"],   // Y
-  ["MOV2 licht",    "z",    "num0"],   // Z
-  ["RSSI (dBm)",    "ac",   "num0"],   // AA
-  ["Mem (%)",       "ad",   "num0"],   // AB
-  ["Heap block",    "ae",   "num0"],   // AC
-  ["Heap min",      "af",   "num0"],   // AD
-  ["DS count",      "ag",   "num0"],   // AE
-  ["Tds2 (°C)",     "ah",   "leeg"],   // AF
-  ["Tds3 (°C)",     "ai",   "leeg"],   // AG
-  ["Tds4 (°C)",     "aj",   "leeg"],   // AH
-  ["Tds5 (°C)",     "an",   "leeg"],   // AI
-  ["Tds6 (°C)",     "ao",   "leeg"],   // AJ
-  ["Eff. set (°C)", "ak",   "leeg"],   // AK
-  ["SCD temp (°C)", "al",   "leeg"],   // AL
-  ["SCD vocht (%)", "am",   "leeg"],   // AM
-  ["GP1",           "ap",   "leeg"],   // AN
-  ["GP2",           "aq",   "leeg"],   // AO
-  ["GP3 (V)",       "ar",   "leeg"],   // AP
-  ["GP4",           "as",   "leeg"],   // AQ
+  ["Kamer",         "room", "tekst"],  // C  (keuzelijst in C1)
+  // temperaturen
+  ["Temp2 (°C)",    "f",    "leeg"],   // D  DS18B20 primair
+  ["Tds2 (°C)",     "ah",   "leeg"],   // E
+  ["Tds3 (°C)",     "ai",   "leeg"],   // F
+  ["Tds4 (°C)",     "aj",   "leeg"],   // G
+  ["Tds5 (°C)",     "an",   "leeg"],   // H
+  ["Tds6 (°C)",     "ao",   "leeg"],   // I
+  ["DS count",      "ag",   "num0"],   // J
+  ["Temp1 (°C)",    "e",    "leeg"],   // K  DHT22
+  ["SCD temp (°C)", "al",   "leeg"],   // L
+  // vocht en lucht
+  ["Vocht (%)",     "h",    "leeg"],   // M
+  ["SCD vocht (%)", "am",   "leeg"],   // N
+  ["Dauwpt (°C)",   "i",    "leeg"],   // O
+  ["Dew Alert",     "j",    "num0"],   // P
+  ["CO2 (ppm)",     "k",    "leeg"],   // Q
+  ["Vent (%)",      "g",    "num0"],   // R
+  // verwarming
+  ["Set (°C)",      "c",    "num0"],   // S
+  ["Eff. set (°C)", "ak",   "leeg"],   // T
+  ["HEAT",          "b",    "num0"],   // U
+  ["TSTAT",         "d",    "num0"],   // V
+  ["Thuis",         "v",    "num0"],   // W
+  // licht en beweging
+  ["Licht LDR",     "m",    "num0"],   // X
+  ["Nacht",         "o",    "num0"],   // Y
+  ["MOV1",          "w",    "num0"],   // Z
+  ["MOV2",          "x",    "num0"],   // AA
+  ["MOV1 licht",    "y",    "num0"],   // AB
+  ["MOV2 licht",    "z",    "num0"],   // AC
+  // verlichting
+  ["Pixels aan",    "t",    "tekst"],  // AD
+  ["Pixel mode",    "u",    "tekst"],  // AE
+  ["R",             "q",    "num0"],   // AF
+  ["G",             "r",    "num0"],   // AG
+  ["B",             "s",    "num0"],   // AH
+  ["Bed",           "p",    "num0"],   // AI
+  // algemene in- en uitgangen
+  ["GP1",           "ap",   "leeg"],   // AJ
+  ["GP2",           "aq",   "leeg"],   // AK
+  ["GP3 (V)",       "ar",   "leeg"],   // AL
+  ["GP4",           "as",   "leeg"],   // AM
+  // diagnose
+  ["RSSI (dBm)",    "ac",   "num0"],   // AN
+  ["Mem (%)",       "ad",   "num0"],   // AO
+  ["Heap block",    "ae",   "num0"],   // AP
+  ["Heap min",      "af",   "num0"],   // AQ
 ];
 const NCOLS = COLUMNS.length;  // 43
 
@@ -88,6 +100,7 @@ function doPost(e) {
   try {
     const data  = JSON.parse(e.postData.contents);
     const sheet = getDataSheet_();
+    if (needsReorder_(sheet)) herschikKolommen_(sheet);   // v1.8: eenmalig na de update
 
     const timestamp = Utilities.formatDate(new Date(), "Europe/Brussels", "yyyy-MM-dd HH:mm:ss");
     const room = data.room || "?";
@@ -209,10 +222,12 @@ function melding_(tekst) {
 // De data blijft staan. Veilig om opnieuw uit te voeren.
 function installeren() {
   const sheet = getDataSheet_();
+  const verplaatst = needsReorder_(sheet);
+  if (verplaatst) herschikKolommen_(sheet);   // v1.8
   setupHeaders_();
   const n = bouwKamerlijst_(sheet);
   applyRoomFilter_(sheet, "ALL");
-  melding_("Koppen en opmaak hersteld (" + NCOLS + " kolommen), kamerlijst: " + n + " kamers, filter: ALL.");
+  melding_((verplaatst ? "Kolommen herschikt. " : "") + "Koppen en opmaak hersteld (" + NCOLS + " kolommen), kamerlijst: " + n + " kamers, filter: ALL.");
 }
 
 // Kamerlijst herbouwen: alle kamernamen uit kolom C opnieuw in de keuzelijst van C1.
@@ -271,7 +286,7 @@ function setupHeaders_() {
        .setHorizontalAlignment("center");
   setRoomDropdown_(sheet, JSON.parse(PropertiesService.getDocumentProperties().getProperty("rooms") || "[]"));
   keuze.setValue("ALL");
-  sheet.getRange("D1").setValue("ROOM CONTROLLER DATA LOGGER v1.7  |  " + ss.getUrl())
+  sheet.getRange("D1").setValue("ROOM CONTROLLER DATA LOGGER v1.8  |  " + ss.getUrl())
        .setFontStyle("italic").setHorizontalAlignment("left");
   sheet.setRowHeight(1, 24);
 
@@ -287,10 +302,61 @@ function setupHeaders_() {
   for (let c = 1; c <= NCOLS; c++) sheet.setColumnWidth(c, 55);
   sheet.setColumnWidth(1, 135);   // Tijdstempel
   sheet.setColumnWidth(3, 90);    // Kamer (keuzelijst)
-  sheet.setColumnWidth(20, 85);   // Pixels aan
+  sheet.setColumnWidth(COLUMNS.map(function (c) { return c[1]; }).indexOf("t") + 1, 85);   // Pixels aan
 
   sheet.setFrozenRows(HEADER_ROWS);
   sheet.setFrozenColumns(1);
+}
+
+
+// ============================================================
+// KOLOMMEN HERSCHIKKEN (v1.8) — verplaatst bestaande kolommen met hun data naar de volgorde van COLUMNS
+// ============================================================
+// true als de koprij (rij 2) niet in de volgorde van COLUMNS staat
+function needsReorder_(sheet) {
+  if (sheet.getLastRow() < HEADER_ROWS || String(sheet.getRange(HEADER_ROWS, 1).getValue()) !== COLUMNS[0][0]) return false;
+  const kop = sheet.getRange(HEADER_ROWS, 1, 1, Math.min(Math.max(sheet.getLastColumn(), 1), NCOLS)).getValues()[0];
+  for (let i = 0; i < NCOLS; i++) if (String(kop[i] || "") !== COLUMNS[i][0]) return true;
+  return false;
+}
+
+function herschikKolommen_(sheet) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error("Blad bezet, probeer opnieuw");
+  try {
+    if (!needsReorder_(sheet)) return;   // intussen al gedaan (andere post)
+    const filter = sheet.getFilter();
+    if (filter) filter.remove();          // moveColumns kan niet met een actieve filter
+    const titel = sheet.getRange("D1").getValue();   // rij 1: titel in D1 mag niet mee verschuiven
+    sheet.getRange("D1").setValue("");
+    if (sheet.getMaxColumns() < NCOLS) sheet.insertColumnsAfter(sheet.getMaxColumns(), NCOLS - sheet.getMaxColumns());
+    const lastCol = Math.max(sheet.getLastColumn(), NCOLS);
+    const kop = sheet.getRange(HEADER_ROWS, 1, 1, lastCol).getValues()[0].map(function (v) { return String(v || ""); });
+    const nieuw = [];
+    for (let i = 0; i < NCOLS; i++) {
+      const naam = COLUMNS[i][0];
+      const pos = kop.indexOf(naam);
+      if (pos < 0) {                                   // kolom bestaat nog niet: lege kolom op zijn plaats
+        sheet.insertColumnBefore(i + 1);
+        sheet.getRange(HEADER_ROWS, i + 1).setValue(naam);
+        kop.splice(i, 0, naam);
+        nieuw.push(naam);
+        continue;
+      }
+      if (pos !== i) {
+        sheet.moveColumns(sheet.getRange(1, pos + 1, sheet.getMaxRows(), 1), i + 1);
+        const v = kop.splice(pos, 1)[0];
+        kop.splice(i, 0, v);
+      }
+    }
+    sheet.getRange(1, 4, 1, NCOLS - 3).setValue("");   // rij 1 vanaf D leeg, titel terug in D1
+    sheet.getRange("D1").setValue(titel);
+    const keuze = String(sheet.getRange(FILTER_CELL).getValue() || "ALL");
+    applyRoomFilter_(sheet, keuze);       // filter terug zoals hij was
+    Logger.log("Kolommen herschikt naar v1.8" + (nieuw.length ? " (nieuw: " + nieuw.join(", ") + ")" : ""));
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 
