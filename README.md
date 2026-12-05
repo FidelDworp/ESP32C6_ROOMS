@@ -6,7 +6,7 @@ De room-controllers van de Zarlar-thuisautomatisering in Zarlardinge. Elke room 
 
 | Controller | Adres | Stand |
 |---|---|---|
-| **Eetplaats** (room80, testbord met alle sensoren) | `192.168.0.80` · http://eetplaats.local/ | **v3.16**, v3.17 klaar |
+| **Eetplaats** (room80, testbord met alle sensoren) | `192.168.0.80` · http://eetplaats.local/ | **v3.17** |
 | **B&B** | `192.168.0.75` | hardware gebouwd 28/11, opstarten volgens [BANDB](docs/BANDB.md) |
 | Badkamer · Inkom · Keuken · Wasplaats · Zitplaats | `.76` · `.77` · `.78` · `.79` · `.81` | nog op de Photon; overstap volgens [aansluitingen](docs/aansluitingen.md) |
 
