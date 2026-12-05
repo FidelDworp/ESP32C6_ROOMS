@@ -1,4 +1,4 @@
-// ESP32-C6 ROOM v3.17 — 5 dec 2026 — zonder Matter
+// ESP32-C6 ROOM v3.18 — 5 dec 2026 — zonder Matter
 // Zarlar thuisautomatisering — Room controller, één sketch voor alle kamers (verschillen = /settings, NVS)
 // Filip Delannoy — Zarlardinge (BE) — repo FidelDworp/ESP32C6_ROOMS
 //
@@ -6,6 +6,9 @@
 //   schetsmap (Custom: nvs 20 KB, otadata 8 KB, app0/app1 6 MB, spiffs ~4 MB). Seriële monitor en eerste flash via de
 //   USB-C-poort "UART" (115200 baud); de poort "USB" (IO12/IO13) wordt niet gebruikt. Daarna alles via OTA (/update).
 //
+// v3.18 (5dec26):  vermogen per lamp: /settings "W" per pixel (bij vol aan) en voor de effectstrook (vol wit), NVS-blob
+//                 px_watt (31 × 0,1 W, laatste = strook, ook in config-export). /advanced: per lamp vermogen nu
+//                 (W × hoogste kanaal/255, strook = gemiddelde van het beeld) en totaal. Geen /json-wijziging.
 // v3.17 (5dec26):  /json in groepsvolgorde (identiteit · temperaturen · vocht/lucht · verwarming · licht/beweging ·
 //                 verlichting · in/uitgangen · diagnose); zelfde sleutels en waarden. Sheet: Apps Script v1.8.
 // v3.16 (5dec26):  /advanced geordend (zoals VAKANTIEHUIZEN v1.18b): VERWARMING EN VENTILATIE (bediening, regeling) ·
@@ -65,6 +68,7 @@ const CfgLabel CFG_LABELS[] = {
   {"pixel_nick_*",    "Pixel %d: naam", 's', 's'},
   {"px_modes",        "Pixelmodi (per pixel 0 manueel, 1 MOV1, 2 MOV2, 3 nachtlampje)", 's', 's'},
   {"px_cols",         "Pixelkleuren (per pixel: aan + R G B, hex)", 's', 'h'},
+  {"px_watt",         "Vermogen per lamp bij vol aan (0,1 W per pixel, laatste = strook, hex)", 's', 'h'},   // v3.18
   {"co2_en",          "SCD41 (CO2) aanwezig (1 = ja)", 's', 'b'},
   {"mov2_en",         "MOV2 aanwezig (1 = ja)", 's', 'b'},
   {"tstat_en",        "Hardware-thermostaat aanwezig (1 = ja)", 's', 'b'},
@@ -137,7 +141,7 @@ void releaseUsbPins() {
   usb_serial_jtag_ll_phy_enable_pad(false);
 }
 
-#define ROOM_VERSION "v3.17"  // v3.2: enige plaats met het versienummer
+#define ROOM_VERSION "v3.18"  // v3.2: enige plaats met het versienummer
 
 // v3.2: reden van de laatste herstart, leesbaar
 esp_reset_reason_t boot_reason = ESP_RST_UNKNOWN;
@@ -584,6 +588,7 @@ bool    ds_conv_pending = false;
 unsigned long ds_conv_ms = 0;
 bool pixel_on[30] = {false}; // Voor alle pixels
 bool pixel_user_on[30] = {false};   // Manuele intentie (persistent)
+uint16_t px_watt[31] = {0};         // v3.18: vermogen bij vol aan, in 0,1 W; [30] = effectstrook (vol wit)
 
 
 uint8_t currR[30], currG[30], currB[30];
@@ -757,6 +762,8 @@ void loadPixelModes() {
     px_ovr[0] = preferences.getInt(NVS_PIXEL_MODE_0, 0) == 1 ? 1 : 0;
     px_ovr[1] = (mov2_enabled && preferences.getInt(NVS_PIXEL_MODE_1, 0) == 1) ? 1 : 0;
   }
+  memset(px_watt, 0, sizeof(px_watt));   // v3.18
+  if (preferences.getBytesLength("px_watt") == sizeof(px_watt)) preferences.getBytes("px_watt", px_watt, sizeof(px_watt));
   uint8_t buf[120];
   if (preferences.getBytesLength("px_cols") == sizeof(buf) && preferences.getBytes("px_cols", buf, sizeof(buf)) == sizeof(buf)) {
     for (int i = 0; i < 30; i++) {
@@ -789,6 +796,21 @@ void pxTap(int i) {
     preferences.putBool(pokey, pixel_on[i]);
   }
 }
+// v3.18: vermogen nu (W) van lamp i = vermogen bij vol aan × hoogste kanaal / 255; strook: gemiddelde over het beeld
+float pxWattNow(int i) {
+  if (inFx(i)) {
+    if (px_watt[30] == 0 || fx.len == 0) return 0;
+    uint32_t som = 0;
+    for (int k = 0; k < fx.len; k++) {
+      uint32_t c = pixels.getPixelColor(pixels_num + k);
+      som += max(max((c >> 16) & 0xFF, (c >> 8) & 0xFF), c & 0xFF);
+    }
+    return px_watt[30] / 10.0f * som / (255.0f * fx.len);
+  }
+  if (i < 0 || i >= 30 || px_watt[i] == 0) return 0;
+  return px_watt[i] / 10.0f * max(max(currR[i], currG[i]), currB[i]) / 255.0f;
+}
+float pxWattMax(int i) { return (inFx(i) ? px_watt[30] : (i >= 0 && i < 30 ? px_watt[i] : 0)) / 10.0f; }
 // v3.8b: effectstrook
 bool hasFx() { return fx.len > 0; }
 bool inFx(int i) { return hasFx() && i == FXI; }   // index van de strook als lamp
@@ -2123,6 +2145,7 @@ void setup() {
     p->printf("</td><td class=\"control\"><form action=\"/set_fade_duration\" method=\"get\" onsubmit=\"event.preventDefault();submitAjax(this);\"><input type=\"range\" class=\"slider\" name=\"duration\" min=\"1\" max=\"10\" value=\"%d\" onchange=\"submitAjax(this.form);\"></form></td></tr>",
       fade_duration);
 
+    float w_tot = 0, w_max = 0;   // v3.18
     // Dynamische pixels loop — v2.7: char[] i.p.v. String label/action (geen heap-alloc per pixel)
     for (int i = 0; i < pixels_num + (hasFx() ? 1 : 0); i++) {   // v3.10: strook = één extra rij
       bool isfx = inFx(i);
@@ -2149,10 +2172,13 @@ void setup() {
         snprintf(pxh, sizeof(pxh), "#%02x%02x%02x", cr, cg, cb); }   // v3.8a, v3.8b
       snprintf(dotSpan, sizeof(dotSpan), "<span class='dot' style='background:%s'></span>",
                pixel_on[i] ? pxh : "#bbb");
-      p->printf("<tr data-px=\"%d\" data-c=\"%s\" data-m=\"%s\"><td class=\"label\">%s <small style=\"font-weight:normal;color:#888\">(%s)</small></td><td class=\"value\">%s</td>"
+      char wtxt[48] = "";   // v3.18: vermogen nu
+      if (pxWattMax(i) > 0) { float wn = pxWattNow(i); w_tot += wn; w_max += pxWattMax(i);
+        snprintf(wtxt, sizeof(wtxt), "<br><small>%.1f W</small>", wn); }
+      p->printf("<tr data-px=\"%d\" data-c=\"%s\" data-m=\"%s\"><td class=\"label\">%s <small style=\"font-weight:normal;color:#888\">(%s)</small></td><td class=\"value\">%s%s</td>"
         "<td class=\"control\"><form action=\"%s\" method=\"get\" onsubmit=\"event.preventDefault();submitAjax(this);\"><label class=\"switch\">"
         "<input type=\"checkbox\" %s onchange=\"submitAjax(this.form);\"><span class=\"slider-switch\"></span></label></form></td></tr>",
-        i, pxh, (em == PXM_MOV1 || em == PXM_MOV2) ? "1" : "0", label, mtxt, dotSpan, action,
+        i, pxh, (em == PXM_MOV1 || em == PXM_MOV2) ? "1" : "0", label, mtxt, dotSpan, wtxt, action,
         (em == PXM_MOV1 || em == PXM_MOV2) ? (eo ? "checked" : "") : chkd);   // v3.11: nachtlampje/manueel = echte stand
       if (isfx) {   // v3.11: live strookinstellingen onder de strookrij (aantal en naam: /settings)
         p->print(F("<tr><td colspan=\"3\" style=\"padding:6px 10px 12px 24px;font-size:13px;\"><form id=\"fxa\" onsubmit=\"return fxApply(this);\">"
@@ -2171,6 +2197,9 @@ void setup() {
       }
     }
 
+    if (w_max > 0)   // v3.18: totaal (enkel lampen met een ingevuld vermogen); vernieuwt bij herladen
+      p->printf("<tr><td class=\"label\"><b>Vermogen nu</b></td><td class=\"value\"><b>%.1f W</b></td>"
+        "<td class=\"control\" style=\"font-size:12px;\">van max. %.0f W &middot; herlaad om te vernieuwen</td></tr>", w_tot, w_max);
     p->print(F("</table>"));
 
     // v3.16: METINGEN — één tabel, vaste kolommen Temp · Vocht · CO2 · Status (zoals VAKANTIEHUIZEN v1.18b).
@@ -2881,12 +2910,18 @@ server.on("/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
     for (uint8_t m = 0; m <= 3; m++)
       p->printf("<option value=\"%u\"%s>%s</option>", m, px_mode[i] == m ? " selected" : "", pxModeName(m));
     p->printf("</select> <label><input type=\"checkbox\" name=\"px_col_en_%d\"%s> eigen kleur</label> "
-      "<input type=\"color\" name=\"px_col_%d\" value=\"#%02x%02x%02x\" style=\"width:44px;padding:0;vertical-align:middle;\"></div>",
-      i, px_col_en[i] ? " checked" : "", i, px_col[i][0], px_col[i][1], px_col[i][2]);
+      "<input type=\"color\" name=\"px_col_%d\" value=\"#%02x%02x%02x\" style=\"width:44px;padding:0;vertical-align:middle;\"> "
+      "<input type=\"number\" name=\"px_watt_%d\" min=\"0\" max=\"500\" step=\"0.1\" value=\"%.1f\" style=\"width:64px;\"> W</div>",   // v3.18
+      i, px_col_en[i] ? " checked" : "", i, px_col[i][0], px_col[i][1], px_col[i][2], i, px_watt[i] / 10.0f);
   }
+  if (hasFx())   // v3.18: vermogen van de hele strook bij vol wit
+    p->printf("<div style=\"margin:6px 0;\">Effectstrook (%u px): vermogen bij vol wit "
+      "<input type=\"number\" name=\"px_watt_30\" min=\"0\" max=\"500\" step=\"0.1\" value=\"%.1f\" style=\"width:64px;\"> W</div>",
+      fx.len, px_watt[30] / 10.0f);
   p->print(F("<span style=\"font-size:12px;color:#666;\">Beweging: aan bij beweging in het donker (niet in bed-modus), tik = altijd aan. "
     "Nachtlampje: aan zolang het donker is, uit in bed-modus, tik = handmatig tot de volgende dag/nacht-overgang. "
-    "Zonder eigen kleur volgt de pixel de kamerkleur. MOV2-pixels werken enkel als MOV2 aan staat.</span></td></tr>"));
+    "Zonder eigen kleur volgt de pixel de kamerkleur. MOV2-pixels werken enkel als MOV2 aan staat. "
+    "W = vermogen van de lamp bij vol aan (meten op de zekering; 0 = niet meetellen).</span></td></tr>"));
 
 
   p->printf("<tr><td class=\"lbl\">Optionele sensoren</td><td class=\"inp\">"
@@ -3130,6 +3165,13 @@ server.on("/save_settings", HTTP_ANY, [](AsyncWebServerRequest *request) {   // 
     modes[30] = 0;
     preferences.putString("px_modes", modes);
     preferences.putBytes("px_cols", cols, sizeof(cols));
+    // v3.18: vermogen per lamp (0,1 W), [30] = strook; ontbrekend veld = oude waarde houden
+    uint16_t w[31];
+    for (int i = 0; i < 31; i++) {
+      char an[16]; snprintf(an, sizeof(an), "px_watt_%d", i);
+      w[i] = request->hasArg(an) ? (uint16_t)constrain((long)lroundf(request->arg(an).toFloat() * 10.0f), 0L, 5000L) : px_watt[i];
+    }
+    preferences.putBytes("px_watt", w, sizeof(w));
   }
 
   // Pixel nicknames — tijdelijke String voor trim(), dan strlcpy naar char[]

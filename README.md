@@ -6,11 +6,11 @@ De room-controllers van de Zarlar-thuisautomatisering in Zarlardinge. Elke room 
 
 | Controller | Adres | Stand |
 |---|---|---|
-| **Eetplaats** (room80, testbord met alle sensoren) | `192.168.0.80` · http://eetplaats.local/ | **v3.17** |
+| **Eetplaats** (room80, testbord met alle sensoren) | `192.168.0.80` · http://eetplaats.local/ | **v3.17**, v3.18 klaar |
 | **B&B** | `192.168.0.75` | hardware gebouwd 28/11, opstarten volgens [BANDB](docs/BANDB.md) |
 | Badkamer · Inkom · Keuken · Wasplaats · Zitplaats | `.76` · `.77` · `.78` · `.79` · `.81` | nog op de Photon; overstap volgens [aansluitingen](docs/aansluitingen.md) |
 
-**Firmware:** `bin/ESP32_C6_ROOM_v3.17.ino.bin` (OTA via `http://<ip>/update`), v3.16 als terugval, `…_v3.17_VOLLEDIG.bin` voor een nieuw bord via de browser (**nooit** via OTA; vanaf v3.15 weigert `/update` het).
+**Firmware:** `bin/ESP32_C6_ROOM_v3.18.ino.bin` (OTA via `http://<ip>/update`), v3.17 als terugval, `…_v3.18_VOLLEDIG.bin` voor een nieuw bord via de browser (**nooit** via OTA; vanaf v3.15 weigert `/update` het).
 
 ## Instellingen per room
 
@@ -29,6 +29,7 @@ Zoals ze nu in `/settings` staan. De volledige lijst staat in de configbestanden
 | LDR donker-drempel | 50 | nog te bepalen |
 | Gewone pixels | 5: Pir 1 verlichting (MOV1), Pir 2 verlichting (MOV2), Muurspots zuid (MOV1), Staande lampen 1 (MOV2), Staande lampen 2 (nachtlampje) | 5 Powerpixels: 0 Leeslampjes, 1 Badkamer, 2 Tafelspot (manueel), 3 Bedlampjes + vloermat (nachtlampje), 4 Spanlampen (MOV1); eigen kleur wit |
 | Effectstrook | 3 pixels (test) | 12 pixels "Treden", één voor één ademen |
+| Vermogen per lamp (W, v3.18) | nog in te vullen | nog te meten per zekering |
 | DS18B20 | 1 | 1 |
 
 ## Documenten
@@ -52,6 +53,6 @@ Systeembreed: [`ZARLAR_OVERDRACHT.md`](https://github.com/FidelDworp/Zarlardinge
 |---|---|
 | `ESP32_C6_ROOM/` | sketch (`.ino`, versie in `ROOM_VERSION`), `landing.h` (landingspagina), `partitions.csv` (16 MB); rechtstreeks te openen in de Arduino IDE |
 | `bin/` | firmware: laatste versie + terugval, `…_VOLLEDIG.bin` voor een nieuw bord, en per room het laatste **configbestand** (`<kamer>_config_<datum>.json`) |
-| `GoogleScript/ROOM_GoogleScript.gs` | Apps Script **v1.8** voor de Sheet "R-ROOMS Log" |
+| `GoogleScript/ROOM_GoogleScript.gs` | Apps Script **v1.9** voor de Sheet "R-ROOMS Log" |
 | `tools/gen_protos.py` | hulpje om in de Claude-sessie te compileren (zie [TECHNIEK §1](docs/TECHNIEK.md#1-compileren-en-flashen)) |
 | `docs/` | documentatie (tabel hierboven) |

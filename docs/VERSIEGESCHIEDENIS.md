@@ -6,7 +6,8 @@ Samengevat. Elke versie in detail: de git-geschiedenis van de repo. Versienummer
 
 | Versie | Datum | Wat |
 |---|---|---|
-| **v3.17** | 5/12/2026 | **`/json` in groepsvolgorde** (identiteit · temperaturen · vocht/lucht · verwarming · licht/beweging · verlichting · in/uitgangen · diagnose); zelfde 38 sleutels en waarden |
+| **v3.18** | 5/12/2026 | **Vermogen per lamp:** W per pixel en voor de strook in `/settings` (NVS `px_watt`, ook in de config-export); `/advanced` toont vermogen nu per lamp en het totaal |
+| v3.17 | 5/12 | **`/json` in groepsvolgorde** (identiteit · temperaturen · vocht/lucht · verwarming · licht/beweging · verlichting · in/uitgangen · diagnose); zelfde 38 sleutels en waarden |
 | v3.16 | 5/12 | **`/advanced` geordend** (zoals VAKANTIEHUIZEN v1.18b): Verwarming en ventilatie · Verlichting · **Metingen** (één tabel Temp/Vocht/CO₂/Status) · Licht en beweging (MOV met triggers/min) · Controller |
 | v3.15 | 5/12 | **OTA-beveiliging** (zoals VAKANTIEHUIZEN v1.18c): `/update` weigert VOLLEDIG/merged/bootloader/partitions op naam, en elk bestand zonder app-beschrijving (byte 32 magic `0xABCD5432`); foutmelding tot 111 tekens |
 | v3.14 | 28/11 | Oude NVS-sleutel `sun_en` (zonlichtsensor) wordt bij de opstart gewist; kop van de sketch ingekort (changelog staat hier) |
@@ -31,7 +32,8 @@ Samengevat. Elke versie in detail: de git-geschiedenis van de repo. Versienummer
 
 | Versie | Datum | Wat |
 |---|---|---|
-| **v1.8** | 5/12/2026 | **Kolommen in groepsvolgorde**, zoals `/json` v3.17; `herschikKolommen_` verplaatst de bestaande kolommen met hun data (eerste post of Installeren / herstellen); A–C en de filter blijven |
+| **v1.9** | 5/12/2026 | "Pixel mode" (`u`) als tekst (apostrof ervoor): de nullen vooraan blijven |
+| v1.8 | 5/12 | **Kolommen in groepsvolgorde**, zoals `/json` v3.17; `herschikKolommen_` verplaatst de bestaande kolommen met hun data (eerste post of Installeren / herstellen); A–C en de filter blijven |
 | v1.7 | 5/12 | Menu **"Rooms"** in de Sheet (zoals VAKANTIEHUIZEN v1.6): Installeren / herstellen · Kamerlijst herbouwen, met melding rechtsonder; `archiveerEnNieuweKoppen` weg, `setupHeaders` intern; kop ingekort |
 | v1.6a | 28/11 | Kamerfilter begint op rij 1 (zwarte balk): de filterknopjes staan niet meer in de kolomkoppen (zoals VAKANTIEHUIZEN v1.3b). Criterium = formule "koprij of gekozen kamer" |
 | v1.6 | 20/11 | 43 kolommen uit één lijst (stof, zon en lichtstraal weg; DS 4–6, `ak`, SCD41, GP1–GP4 erbij), `null` = lege cel, altijd naar tabblad "Data", kamerfilter in C1, `archiveerEnNieuweKoppen()` (oude rijen naar "Archief v1.5") |

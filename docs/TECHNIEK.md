@@ -12,7 +12,7 @@ Gemeenschappelijk voor alle rooms. Wat er in een room zit (pinnen, opties): [ROO
 
 **Van op afstand** (Mac via mobiele data + Tailscale; **niet** via de wifi in Nieuwpoort, die gebruikt ook 192.168.0.x):
 ```
-curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP32C6_ROOMS/main/bin/ESP32_C6_ROOM_v3.17.ino.bin
+curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP32C6_ROOMS/main/bin/ESP32_C6_ROOM_v3.18.ino.bin
 ls -l ~/Downloads/room.bin
 curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 ```
@@ -46,6 +46,7 @@ curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 - **Licht (LDR):** elke 2 s gelezen en uitgevlakt; "donker" onder de drempel, "licht" pas boven drempel + 5, een wissel pas na 10 s stabiel.
 - **Pixels:** max. 20 gewone pixels/Powerpixels, elk met naam, modus (manueel · beweging MOV1 · beweging MOV2 · nachtlampje) en optioneel een eigen kleur. Bed-modus houdt beweging- en nachtlampjes uit. Variabelen: `px_mode[]`, `px_ovr[]`, `px_col[]`; NVS `px_modes`, `px_ovr`, `px_cols`; tik via `pxTap()`.
 - **Effectstrook:** na de gewone pixels op dezelfde datalijn één strook van 0–300 pixels, zonder instellingen per pixel: modus zoals een pixel, effect (vast, samen ademen, één voor één ademen, looplicht, regenboog, kleurwissel), kamerkleur of eigen kleur, snelheid 2–60 s per golf, helderheid, **max. stroom** (A, standaard 4; afzwakking op basis van 60 mA per pixel bij vol wit). ±40 beelden/s, ±25 boven 100 pixels. Voor tegels, tik, `t` en `u` is de strook één lamp met index `FXI` = aantal gewone pixels. NVS: blob `fx` (`FxCfg`).
+- **Vermogen per lamp** (v3.18): in `/settings` W bij vol aan per pixel en voor de hele strook (vol wit); NVS-blob `px_watt` (31 × 0,1 W, [30] = strook). `/advanced` toont per lamp W × hoogste kanaal/255 (strook: gemiddelde van het huidige beeld) en het totaal; vernieuwt bij herladen, niet in `/json`.
 - **Generic ADC** op GP3 (IO2), in volt, met bijnaam en factor.
 - **WiFi:** zelf herverbinden (elke 30 s; herstart na 15 min zonder WiFi). Zonder router een **nood-AP** `ROOM-<naam>` (192.168.4.1) met normale werking; zolang er iemand op zit, zoekt hij niet naar de router. Setupmodus (nog geen SSID) = enkel AP, zonder metingen of verwarming (`ap_mode_active`; nood-AP = `ap_rescue`). mDNS-naam uit de kamernaam. Vast IP: DNS = router + 8.8.8.8, elke minuut nagekeken. Geen SNTP: datum en tijd in de kop komen van de browser.
 - **Betrouwbaarheid:** veilige OTA, herstartgeschiedenis met de laatste stap (`crumbW`), DS18B20 niet-blokkerend.
@@ -89,7 +90,7 @@ Volgorde sinds v3.17 in groepen: identiteit (`a`) · temperaturen (`f`, `ah`–`
 
 ## 7. Google Sheet en Apps Script
 
-Sheet "R-ROOMS Log" (`1UiaexdpgpL3XjPWHNdMEbJ18_H9yp1w_VN8VBdVCpY0`), tabblad **"Data"**, Apps Script v1.8 (`GoogleScript/ROOM_GoogleScript.gs`), met menu **"Rooms"** in de Sheet: *Installeren / herstellen* (koppen, opmaak, kamerlijst, filter ALL; data blijft) en *Kamerlijst herbouwen* (namen uit kolom C). Het **Dashboard** (`.60`) haalt `/json` op en post elke 5 min één rij per room; de room post zelf niets. Een nieuwe room verschijnt pas als hij op het Dashboard → `/settings` op **actief** staat. Kamerfilter: keuzelijst in **C1** (ALL of één kamer; verbergt rijen, wist niets), filter vanaf rij 1 zodat de knopjes in de zwarte balk staan; ontbrekende meting of `null` = lege cel; nieuwste rij onderaan.
+Sheet "R-ROOMS Log" (`1UiaexdpgpL3XjPWHNdMEbJ18_H9yp1w_VN8VBdVCpY0`), tabblad **"Data"**, Apps Script v1.9 (`GoogleScript/ROOM_GoogleScript.gs`), met menu **"Rooms"** in de Sheet: *Installeren / herstellen* (koppen, opmaak, kamerlijst, filter ALL; data blijft) en *Kamerlijst herbouwen* (namen uit kolom C). Het **Dashboard** (`.60`) haalt `/json` op en post elke 5 min één rij per room; de room post zelf niets. Een nieuwe room verschijnt pas als hij op het Dashboard → `/settings` op **actief** staat. Kamerfilter: keuzelijst in **C1** (ALL of één kamer; verbergt rijen, wist niets), filter vanaf rij 1 zodat de knopjes in de zwarte balk staan; ontbrekende meting of `null` = lege cel; nieuwste rij onderaan.
 - **Grafiek voor één kamer:** (a) grafiek op een ander tabblad van kolom A + de meting (bv. Q = CO₂) volgt de keuze in C1, als "Verborgen en gefilterde gegevens weergeven" uit staat; of (b) vast per kamer: nieuw tabblad met `=QUERY(Data!A3:Q; "select A, Q where C = 'Eetplaats'"; 0)` in A1 en daarop een lijndiagram.
 - **Kolommen** in groepsvolgorde (v1.8), zoals `/json`: A Tijdstempel · B Uptime · C Kamer · D–L temperaturen · M–R vocht en lucht (Q = CO₂) · S–W verwarming · X–AC licht en beweging · AD–AI verlichting · AJ–AM GP1–GP4 · AN–AQ diagnose. `herschikKolommen_` verplaatst bestaande kolommen met hun data (vanzelf bij een post of via Installeren / herstellen).
 - **Kolom "Licht LDR":** vóór 22/11 21:07 = 100 donker, erna = 100 licht. 

@@ -1,8 +1,9 @@
 // ============================================================
-// ROOM CONTROLLER DATA LOGGER - Google Apps Script v1.8
+// ROOM CONTROLLER DATA LOGGER - Google Apps Script v1.9
 // Ontvangt JSON-push van de Zarlar Dashboard (room controllers)
 // en logt naar Google Sheet, tabblad "Data" — één tabblad voor alle kamers.
 //
+// v1.9 (5dec26): "Pixel mode" (u) als tekst: apostrof ervoor, zodat de nullen vooraan blijven ("000000" i.p.v. 0).
 // v1.8 (5dec26): kolommen in groepsvolgorde (identiteit · temperaturen · vocht/lucht · verwarming · licht/beweging ·
 //   verlichting · in/uitgangen · diagnose), zoals /json van ROOM v3.17. herschikKolommen_ verplaatst de bestaande
 //   kolommen met hun data (zoals VAKANTIEHUIZEN v1.5): vanzelf bij de eerste doPost, of via Installeren / herstellen.
@@ -110,6 +111,7 @@ function doPost(e) {
       if (key === "_ts")  return timestamp;
       if (key === "room") return room;
       if (key === "t")    return data.t || "P=00000000";  // "P=" → leading zeros blijven bewaard
+      if (key === "u")    return "'" + (data.u || "0");    // v1.9: apostrof = tekst (onzichtbaar), nullen blijven
       const v = data[key];
       if (v === undefined || v === null || v === "") return (kind === "num0") ? 0 : "";
       return v;
@@ -286,7 +288,7 @@ function setupHeaders_() {
        .setHorizontalAlignment("center");
   setRoomDropdown_(sheet, JSON.parse(PropertiesService.getDocumentProperties().getProperty("rooms") || "[]"));
   keuze.setValue("ALL");
-  sheet.getRange("D1").setValue("ROOM CONTROLLER DATA LOGGER v1.8  |  " + ss.getUrl())
+  sheet.getRange("D1").setValue("ROOM CONTROLLER DATA LOGGER v1.9  |  " + ss.getUrl())
        .setFontStyle("italic").setHorizontalAlignment("left");
   sheet.setRowHeight(1, 24);
 
