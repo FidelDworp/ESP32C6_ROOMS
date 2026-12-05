@@ -74,6 +74,8 @@ Buitenlicht N2, E1, E2 via **drie 24V-drivers van 300 mA** (één per LED-paar).
 
 Voor afdrukken of inzoomen: [de PDF](schema/ACCESS3-BB_bedrading_2026-12-05.pdf).
 
+> **Let op:** de tekst van het opstartplan linksboven op het schema is ouder dan de tekening. Daar staat "17 pixels" en "0 Spanlamp. … 4 Leeslampjes". Geldig is: **5 gewone pixels + effectstrook van 12**, met **0 Leeslampjes, 1 Badkamer, 2 Tafelspot, 3 Bedlampjes, 4 Spanlampen**, zoals de tekening zelf, de labels in de kast en §2.
+
 
 **Powerpixels (29/11).** Van rechts naar links: B&B-controller, dan pixel 0 Leeslampjes, 1 Badkamer, 2 Tafelspot, 3 Bedlampjes, 4 Spanlampen. De drie kanalen van elke Powerpixel zijn doorverbonden (wit). De schakelaars van Maarten hangen aan de witte klemmetjes: S3 op pixel 1 (badkamer), S2 op pixel 2 (tafelspot), S1 op pixel 4 (spanlampen). De rode draadjes zijn de fix-draadjes naar +12V (Wago "12"). Links aan pixel 4 komt de strook "Treden".
 
