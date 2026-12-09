@@ -16,6 +16,8 @@ Werkt het ergens niet, stop dan en vraag het aan Filip (of aan Claude, met een f
 
 De adres-naam (`….local`) volgt uit de kamernaam: kleine letters, spaties en tekens worden een streepje. Het IP-adres werkt altijd.
 
+**Waar zit de controller?** In een kast op de muur rond de schuur, achter de beplanking, zoals die van de B&B boven de buitendeur (foto's in [BANDB](BANDB.md) §6). Schroef enkele planken los en neem de eiken planken weg. Kijk eerst of het probleem niet via het netwerk op te lossen is (herstart via `/settings`, opnieuw flashen via `/update`): dan hoeft de kast niet open.
+
 **Belangrijk:** de nieuwe controller moet **hetzelfde IP-adres** krijgen als de oude. Dan blijven het Dashboard, de Portal op de RPi en **Apple Home** (via de RPi-bridge) gewoon werken, zonder iets opnieuw te koppelen. Het configbestand zet dat IP vanzelf terug (stap 5).
 
 ---
