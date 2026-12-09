@@ -25,7 +25,7 @@ Start van een **nieuw gesprek met Claude** over de ROOM-sketch en de overstap va
 | **Apps Script** (Sheet "R-ROOMS Log") | **v1.11** (waarschuwingsmails) gebouwd 5/12; installeren en "Testmails sturen" nog te bevestigen |
 | **B&B** | kast boven de deur (9/12). Werken: Badkamer, Bedlampjes (zonder vloermat), Leeslampjes; bediening via de B&B-pagina OK. Nog niet: Spanlampen, Tafelspot (bedradingsprobleem), vloermat, RoomSense- en Option-kabel |
 | **Andere rooms** | nog op de Photon |
-| Dashboard · RPi | `.60` v6.6 (logt de rooms elke 5 min) · `.50:3000` (portal + Apple Home-bridge v0.8.1) |
+| Dashboard · RPi | `.60` v6.6 (logt de rooms elke 5 min) · `.50:3000` server.js v2.15 + bridge v0.10: **B&B in Apple Home met aparte toestellen** (elke lamp, thermostaat, vocht, beweging, CO₂-test), gebouwd 9/12, nog te testen. Eetplaats blijft één samengesteld toestel |
 
 ## 3. To-do
 

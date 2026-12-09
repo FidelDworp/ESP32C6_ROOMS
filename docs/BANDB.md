@@ -89,3 +89,7 @@ Voor afdrukken of inzoomen: [de PDF](schema/ACCESS3-BB_bedrading_2026-12-05.pdf)
 **Bedradingskast klaar (2/12), met de tekening.** Bovenaan op de alu-plaat: links de klemmen naar de lichtkringen (deursloten, leeslampjes, badkamer, tafelspot, bedlampjes, spanlampen), het GND-blok, het 12V-zekeringblok (één zekering per kring, gelabeld), het kleine zekeringblok (buitenleds, controllers) en rechts nog een GND-blok. Onderaan op de Trespa-plaat, van links naar rechts: de klemmen naar de buitenleds (N2, E1, E2) met hun drie 24V-drivers, de shields en ACCESS3, de Powerpixels (Spanlampen → Leeslampjes, met de aansluiting "Pixelstring" voor de strook links) en het B&B-shield.
 
 ![Bedradingskast B&B en ACCESS3](fotos/bandb_klaar_2026-12-02.jpg)
+
+**Kast boven de deur (8/12).** De kast op zijn plaats boven de ingangsdeur van de B&B, onder het dak. Rechtsboven komen 5V, 12V en 24V binnen uit de kelder; rechts de dikke voedingskabels met lusterklemmen, met een centrale schroef op de houten wand. Links de kabels naar de lichtkringen en het buitenlicht.
+
+![Kast boven de deur van de B&B](fotos/bandb_deur_2026-12-08.jpg)
