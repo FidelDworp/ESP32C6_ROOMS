@@ -23,7 +23,7 @@ Start van een **nieuw gesprek met Claude** over de ROOM-sketch en de overstap va
 |---|---|
 | **Eetplaats** (room80, testbord) | **v3.20**, getest 5/12 |
 | **Apps Script** (Sheet "R-ROOMS Log") | **v1.11** (waarschuwingsmails) gebouwd 5/12; installeren en "Testmails sturen" nog te bevestigen |
-| **B&B** | kast klaar 5/12 (schema en foto's in [BANDB](BANDB.md) §6), aansluiten boven de deur volgens §5 |
+| **B&B** | kast boven de deur (9/12). Werken: Badkamer, Bedlampjes (zonder vloermat), Leeslampjes; bediening via de B&B-pagina OK. Nog niet: Spanlampen, Tafelspot (bedradingsprobleem), vloermat, RoomSense- en Option-kabel |
 | **Andere rooms** | nog op de Photon |
 | Dashboard · RPi | `.60` v6.6 (logt de rooms elke 5 min) · `.50:3000` (portal + Apple Home-bridge v0.8.1) |
 
