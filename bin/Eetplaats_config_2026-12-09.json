@@ -1,7 +1,7 @@
 {
   "room": "Eetplaats",
   "version": "ROOM v3.20",
-  "date": "2026-12-05",
+  "date": "2026-12-09",
   "mac": "58:8C:81:32:29:54",
   "ip": "192.168.0.80",
   "nvs": {
@@ -57,7 +57,7 @@
     "px_modes": { "label": "Pixelmodi (per pixel 0 manueel, 1 MOV1, 2 MOV2, 3 nachtlampje)", "value": "121230000000000000000000000000" },
     "px_cols": { "label": "Pixelkleuren (per pixel: aan + R G B, hex)", "value": "010433FF01FF40FF01FFFB0001FF26000100F90000FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF" },
     "px_watt": { "label": "Vermogen per lamp bij vol aan (0,1 W per pixel, laatste = strook, hex)", "value": "C8002C01B400C800C80000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005802" },
-    "kwh_px": { "label": "Teller: verbruik per lamp (Wh als float, hex) - niet teruggezet", "value": "7C961D419E626C41CBD40D417C961D41ABE11941000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000D4FED3D" },
+    "kwh_px": { "label": "Teller: verbruik per lamp (Wh als float, hex) - niet teruggezet", "value": "2DF6324264D09342F78183432EAAEC44426CC7440000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000089669A41" },
     "kwh_rst": { "label": "Teller: laatste reset (s sinds 1970, tijd van de browser) - niet teruggezet", "value": 1796501353 },
     "co2_en": { "label": "SCD41 (CO2) aanwezig (1 = ja)", "value": 1 },
     "mov2_en": { "label": "MOV2 aanwezig (1 = ja)", "value": 1 },
@@ -87,7 +87,7 @@
     "pixel_on_5": { "label": "Bediening: pixel 5 aan", "value": 1 },
     "pixel_on_6": { "label": "Bediening: pixel 6 aan", "value": 1 },
     "pixel_on_7": { "label": "Bediening: pixel 7 aan", "value": 1 },
-    "px_ovr": { "label": "Bediening: pixels tijdelijk overschreven", "value": "111100000000000000000000000000" },
+    "px_ovr": { "label": "Bediening: pixels tijdelijk overschreven", "value": "000100000000000000000000000000" },
     "bed_state": { "label": "Bediening: bed-modus aan", "value": 0 },
     "fade_duration": { "label": "Bediening: dim-snelheid (s)", "value": 1 },
     "light_on_min": { "label": "Bediening: licht-aan tijd (min)", "value": 0 }
