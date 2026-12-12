@@ -6,6 +6,7 @@ Samengevat. Elke versie in detail: de git-geschiedenis van de repo. Versienummer
 
 | Versie | Datum | Wat |
 |---|---|---|
+| **v3.22** | 12/12/2026 | **DS18B20 op adres, met rol** (kamer · meetpunt): Herscan houdt nummers, ontbrekende sensor "vergeten", config terugzetten via adres, `/json` `f` = kamer en `ah`…`ao` = meetpunten (fout weg: sensor dubbel bij kamer ≠ 1), DS-tabel in `/settings` |
 | **v3.21** | 12/12/2026 | **OTA enkel ROOM-firmware:** herkenningstekst in de firmware, `/update` breekt af zonder (na de vergissing met de VAKANTIEHUIZEN-sketch op de B&B, 11/12) |
 | v3.20 | 5/12 | **kWh-teller** per lamp en totaal (NVS om het kwartier en vóór een herstart, knop "Op 0"); `/json` `pw` en `kwh` |
 | v3.19 | 5/12 | Vermogen live op `/advanced` via nieuw adres `/watt` (elke 3 s); geen `/json`-wijziging |

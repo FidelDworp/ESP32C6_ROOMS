@@ -12,7 +12,7 @@ Gemeenschappelijk voor alle rooms. Wat er in een room zit (pinnen, opties): [ROO
 
 **Van op afstand** (Mac via mobiele data + Tailscale; **niet** via de wifi in Nieuwpoort, die gebruikt ook 192.168.0.x):
 ```
-curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP32C6_ROOMS/main/bin/ESP32_C6_ROOM_v3.21.ino.bin
+curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP32C6_ROOMS/main/bin/ESP32_C6_ROOM_v3.22.ino.bin
 ls -l ~/Downloads/room.bin
 curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 ```
@@ -42,7 +42,8 @@ curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 
 ## 3. Wat de sketch doet
 
-- **Temperatuur:** DS18B20 (max. 6, één primair), terugval op DHT22 en daarna SCD41. Geldig bereik −10…40 °C. Zonder geldige meting: vorstbeveiliging (15 min per uur verwarmen), pas 3 min na de opstart.
+- **Temperatuur:** DS18B20 (max. 6), elk met een rol: precies één **kamer** (stuurt de verwarming) en verder **meetpunten** (enkel tonen en loggen, geldig over het hele sensorbereik −55…125 °C). Kamer: terugval op DHT22 en daarna SCD41, geldig bereik −10…40 °C. Zonder geldige meting: vorstbeveiliging (15 min per uur verwarmen), pas 3 min na de opstart.
+- **DS18B20 op adres (v3.22):** naam en rol horen bij het ROM-adres (NVS `ds_addr_N`, `ds_nick_N`, `ds_primary` = nummer van de kamersensor). Herscan houdt bekende sensoren op hun nummer, nieuwe komen achteraan; een ontbrekende blijft staan ("geen antwoord") tot je hem in `/settings` **vergeet** (niet de kamersensor; de nummers erboven schuiven op). `/json`: `f` = kamer, `ah`…`ao` = de meetpunten in volgorde van hun nummer. Een andere kamersensor kiezen verschuift dus de meetpunten in `/json` en de Sheet.
 - **Verwarming:** effectief setpoint `ak` = max(setpoint, dauwpunt + marge) als de dauwpuntbeveiliging aan staat, nooit onder het minimum setpoint; hysterese (standaard 1,0 °C); altijd uit vanaf 30 °C. Bij Thuis + thermostaatcontact volgt hij de thermostaat of de dauwpuntbeveiliging.
 - **Ventilatie:** volgens CO2 van de SCD41 (0 % bij 400, 100 % bij 1200 ppm, instelbaar).
 - **Licht (LDR):** elke 2 s gelezen en uitgevlakt; "donker" onder de drempel, "licht" pas boven drempel + 5, een wissel pas na 10 s stabiel.
@@ -77,11 +78,11 @@ Volgorde in groepen: identiteit (`a`) · temperaturen (`f`, `ah`–`ao`, `ag`, `
 | `c` | ingesteld setpoint (°C) | `v` | thuis (0/1) |
 | `d` | thermostaatcontact (0/1) | `w`, `x` | MOV1/MOV2 triggers per min |
 | `e` | DHT22-temp (°C of `null`) | `y`, `z` | een MOV1-/MOV2-lamp brandt |
-| `f` | DS18B20 primair (°C of `null`) | `ac` | WiFi RSSI (dBm) |
+| `f` | DS18B20 kamer (°C of `null`) | `ac` | WiFi RSSI (dBm) |
 | `g` | ventilatie (%) | `ad` | vrij geheugen (%) |
 | `h` | vocht (%, DHT22, anders SCD41) | `ae`, `af` | grootste blok, laagste heap (KB) |
 | `i` | dauwpunt (°C) | `ag` | aantal DS18B20 |
-| `j` | dauwpuntalarm | `ah`–`aj`, `an`, `ao` | DS18B20 2–6 (°C of `null`) |
+| `j` | dauwpuntalarm | `ah`–`aj`, `an`, `ao` | DS18B20 meetpunten 1–5 (°C of `null`) |
 | `k` | CO2 (ppm, SCD41) | `ak` | effectief setpoint (°C) |
 | `m` | LDR: 100 = licht, 0 = donker | `al`, `am` | SCD41-temp (°C), -vocht (%) |
 | `o` | nacht (0/1) | `ar` | Generic ADC GP3 (V of `null`) |
@@ -93,7 +94,7 @@ Volgorde in groepen: identiteit (`a`) · temperaturen (`f`, `ah`–`ao`, `ag`, `
 
 `/settings` → "Configuratie bewaren":
 - **Bekijken / Downloaden:** `/config.json` overloopt alle sleutels van NVS `room-config`, met label, in de volgorde van `/settings`. Wachtwoorden als `***`, blobs (`px_cols`, `px_watt`, `fx`) als hex. Download = `<kamer>_config_<datum>.json` → in `bin/` zetten. Na elke wijziging in `/settings` opnieuw downloaden.
-- **Terugzetten:** de browser leest het bestand, toont een voorbeeld en stuurt `sleutel<TAB>waarde`-regels naar `POST /config_restore`. De controller schrijft met het type uit `CFG_LABELS` en herstart. Niet teruggezet: wachtwoorden, Wi-Fi-naam, DS18B20-adressen en -aantal, de kWh-teller, sleutels zonder label.
+- **Terugzetten:** de browser leest het bestand, toont een voorbeeld en stuurt `sleutel<TAB>waarde`-regels naar `POST /config_restore`. De controller schrijft met het type uit `CFG_LABELS` en herstart. Niet teruggezet: wachtwoorden, Wi-Fi-naam, DS18B20-adressen en -aantal, de kWh-teller, sleutels zonder label. DS18B20-namen en de kamersensor gaan naar de sensor met **hetzelfde adres** (bestand zonder adressen: op nummer); een onbekende kamersensor laat de huidige keuze staan.
 
 ## 7. Google Sheet en Apps Script
 

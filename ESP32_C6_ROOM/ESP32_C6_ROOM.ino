@@ -1,4 +1,4 @@
-// ESP32-C6 ROOM v3.21 — 12 dec 2026 — zonder Matter
+// ESP32-C6 ROOM v3.22 — 12 dec 2026 — zonder Matter
 // Zarlar thuisautomatisering — Room controller, één sketch voor alle kamers (verschillen = /settings, NVS)
 // Filip Delannoy — Zarlardinge (BE) — repo FidelDworp/ESP32C6_ROOMS
 //
@@ -6,6 +6,12 @@
 //   schetsmap (Custom: nvs 20 KB, otadata 8 KB, app0/app1 6 MB, spiffs ~4 MB). Seriële monitor en eerste flash via de
 //   USB-C-poort "UART" (115200 baud); de poort "USB" (IO12/IO13) wordt niet gebruikt. Daarna alles via OTA (/update).
 //
+// v3.22 (12dec26): DS18B20 op adres, met rol (zoals VAKANTIEHUIZEN v1.23). Naam en rol horen bij het ROM-adres:
+//                 Rescan houdt bekende sensoren op hun nummer, nieuwe komen achteraan, ontbrekende blijven staan
+//                 ("geen antwoord", knop "vergeten", niet voor de kamersensor). Rollen: kamer (precies één, stuurt de
+//                 verwarming) en meetpunt (tonen en loggen). /json: f = kamer, ah..ao = meetpunten in vaste volgorde
+//                 (fout weg: bij kamer ≠ sensor 1 stond één sensor dubbel en ontbrak een andere). Config terugzetten
+//                 koppelt namen en kamersensor via het adres. /settings: DS-sectie als tabel per sensor. Geen nieuwe sleutels.
 // v3.21 (12dec26): OTA aanvaardt enkel ROOM-firmware: herkenningstekst ROOM_FW_ID in de firmware; /update zoekt die
 //                 tijdens het opladen en breekt af (Update.abort, vóór Update.end) als hij ontbreekt. Aanleiding:
 //                 11/12 per vergissing de VAKANTIEHUIZEN-sketch op de B&B. Geen /json-wijziging.
@@ -91,9 +97,9 @@ const CfgLabel CFG_LABELS[] = {
   {"serial_verbose",  "Seriele statusrapporten (1 = aan)", 's', 'b'},
   {"serial_intv",     "Seriele statusrapporten: interval (s)", 's', 'i'},
   {"ds_count",        "DS18B20: aantal geregistreerd", 's', '-'},
-  {"ds_addr_*",       "DS18B20 %d: adres", 's', '-'},
+  {"ds_addr_*",       "DS18B20 %d: adres (0 = sensor 1)", 's', '-'},
   {"ds_nick_*",       "DS18B20 %d: naam", 's', 's'},
-  {"ds_primary",      "Primaire DS18B20 (kamer), nummer", 's', 'i'},
+  {"ds_primary",      "Kamersensor (DS18B20), nummer (0 = sensor 1)", 's', 'i'},
   {"fx",              "Effectstrook: instellingen (hex)", 's', 'h'},
   {"curr_setpoint",   "Bediening: gekozen temperatuur (graden C)", 's', 'i'},
   {"home_mode_state", "Bediening: thuis (1) / uit (0)", 's', 'i'},
@@ -151,7 +157,7 @@ void releaseUsbPins() {
   usb_serial_jtag_ll_phy_enable_pad(false);
 }
 
-#define ROOM_VERSION "v3.21"  // v3.2: enige plaats met het versienummer
+#define ROOM_VERSION "v3.22"  // v3.2: enige plaats met het versienummer
 // v3.21: herkenningstekst — zit in elke ROOM-firmware; /update weigert een bestand zonder (andere sketch)
 const char ROOM_FW_ID[] = "ZARLAR-ROOM-FW-ID";
 static bool   ota_id_found = false;
@@ -538,6 +544,7 @@ void startMdns() {
   }
 }
 bool rescan_ds_requested = false;  // v2.4 FIX 5: vlag voor async-safe rescan vanuit loop()
+volatile int ds_forget_req = -1;   // v3.22: /ds_forget → loop() (de loop leest de DS-tabellen)
 
 
 
@@ -584,7 +591,7 @@ int ds_primary = 0;                        // Index van primaire sensor → room
 uint8_t  ds_err_run[DS_MAX_SENSORS];       // v3.7: fouten op rij per sensor
 uint32_t ds_err_total[DS_MAX_SENSORS];     // v3.7: fouten totaal sinds de opstart
 #define DS_ERR_MISSING 3                   // v3.7: 3 fouten op rij → "ontbreekt"
-// v3.7: /json-key per DS-index (0 = primair = "f")
+// v3.7: /json-sleutels DS18B20; v3.22: [0] = kamer, [1..5] = meetpunten (zie dsJsonKey)
 const char* const DS_JSON_KEY[DS_MAX_SENSORS] = { "f", "ah", "ai", "aj", "an", "ao" };
 // v3.7: DHT22 — laatste geldige meting blijft 5 min bruikbaar
 float dht_t_last = NAN, dht_h_last = NAN;
@@ -1018,40 +1025,97 @@ void printEsc(Print* p, const char* s) {
 
 // ============== DS18B20 MULTI-SENSOR (v1.3) ==============
 
+// v3.22: bekende sensoren (adres in NVS) houden hun nummer, naam en rol; nieuwe komen achteraan; een ontbrekende
+// blijft staan met status "geen antwoord" (knop "vergeten" in /settings). Vroeger: alles hernummerd in busvolgorde.
 void scanDS18B20() {
   Serial.println("DS18B20: scanning 1-Wire bus...");
-  ds_count = 0;
-  for (int i = 0; i < DS_MAX_SENSORS; i++) { temp_ds_arr[i] = NAN; ds_last_ok_ms[i] = 0; ds_err_run[i] = 0; ds_err_total[i] = 0; }  // v3.5, v3.7
-
+  OneWireNg::Id found[DS_MAX_SENSORS + 4];
+  int nfound = 0;
   OneWireNg::Id id;
   ow.searchReset();
-  while (ds_count < DS_MAX_SENSORS) {
+  while (nfound < DS_MAX_SENSORS + 4) {
     if (ow.search(id) != OneWireNg::EC_SUCCESS) break;
     if (id[0] != 0x28) continue;
-    memcpy(ds_addrs[ds_count], id, 8);
-    Serial.printf("  Sensor %d: ", ds_count + 1);
+    memcpy(found[nfound], id, 8);
+    Serial.print("  Op de bus: ");
     for (int j = 0; j < 8; j++) Serial.printf("%02X ", id[j]);
     Serial.println();
+    nfound++;
+  }
+  int old = constrain(preferences.getInt(NVS_DS_COUNT, 0), 0, DS_MAX_SENSORS);
+  bool seen[DS_MAX_SENSORS + 4] = {false};
+  ds_count = 0;
+  for (int i = 0; i < old; i++) {   // 1. bekende sensoren op hun nummer
+    char akey[16]; snprintf(akey, sizeof(akey), "ds_addr_%d", i);
+    if (preferences.getBytes(akey, ds_addrs[i], 8) != 8) break;
+    bool present = false;
+    for (int f = 0; f < nfound; f++) if (!seen[f] && memcmp(found[f], ds_addrs[i], 8) == 0) { seen[f] = true; present = true; break; }
+    char nkey[16]; snprintf(nkey, sizeof(nkey), "ds_nick_%d", i);
+    char defnick[48]; snprintf(defnick, sizeof(defnick), "%s DS %d", room_id, i + 1);
+    String nick = preferences.getString(nkey, defnick);
+    strlcpy(ds_nicknames[i], nick.c_str(), sizeof(ds_nicknames[i]));
+    temp_ds_arr[i] = NAN; ds_last_ok_ms[i] = 0; ds_err_total[i] = 0;
+    ds_err_run[i] = present ? 0 : DS_ERR_MISSING;   // ontbreekt: meteen "geen antwoord"
+    if (!present) Serial.printf("  Sensor %d (%s) niet gevonden: blijft staan\n", i + 1, ds_nicknames[i]);
     ds_count++;
   }
-  Serial.printf("DS18B20: %d sensor(s) gevonden\n", ds_count);
-
-  preferences.putInt(NVS_DS_COUNT, ds_count);
-  for (int i = 0; i < ds_count; i++) {
+  for (int f = 0; f < nfound && ds_count < DS_MAX_SENSORS; f++) {   // 2. nieuwe sensoren achteraan
+    if (seen[f]) continue;
+    int i = ds_count;
+    memcpy(ds_addrs[i], found[f], 8);
     char akey[16]; snprintf(akey, sizeof(akey), "ds_addr_%d", i);
     preferences.putBytes(akey, ds_addrs[i], 8);
     char nkey[16]; snprintf(nkey, sizeof(nkey), "ds_nick_%d", i);
-    String existing = preferences.getString(nkey, "");
-    if (existing.isEmpty()) {
-      char defnick[48]; snprintf(defnick, sizeof(defnick), "%s DS %d", room_id, i+1);
-      preferences.putString(nkey, defnick);
-      strlcpy(ds_nicknames[i], defnick, sizeof(ds_nicknames[i]));
-    } else {
-      strlcpy(ds_nicknames[i], existing.c_str(), sizeof(ds_nicknames[i]));
-    }
+    char defnick[48]; snprintf(defnick, sizeof(defnick), "%s DS %d", room_id, i + 1);
+    preferences.putString(nkey, defnick);
+    strlcpy(ds_nicknames[i], defnick, sizeof(ds_nicknames[i]));
+    temp_ds_arr[i] = NAN; ds_last_ok_ms[i] = 0; ds_err_run[i] = 0; ds_err_total[i] = 0;
+    Serial.printf("  Nieuwe sensor %d\n", i + 1);
+    ds_count++;
   }
+  Serial.printf("DS18B20: %d op de bus, %d geregistreerd\n", nfound, ds_count);
+  preferences.putInt(NVS_DS_COUNT, ds_count);
   ds_primary = constrain(preferences.getInt(NVS_DS_PRIMARY, 0), 0, max(ds_count - 1, 0));
   preferences.putInt(NVS_DS_PRIMARY, ds_primary);
+}
+
+// v3.22: één sensor vergeten (enkel als hij niet antwoordt en niet de kamersensor is). De nummers erboven schuiven
+// één op, met hun adres en naam; de kamersensor schuift mee. Enkel vanuit loop() (de loop leest deze tabellen).
+bool dsForget(int n) {
+  if (n < 0 || n >= ds_count || n == ds_primary || !isnan(temp_ds_arr[n])) return false;
+  for (int i = n; i < ds_count - 1; i++) {
+    memcpy(ds_addrs[i], ds_addrs[i + 1], 8);
+    strlcpy(ds_nicknames[i], ds_nicknames[i + 1], sizeof(ds_nicknames[i]));
+    temp_ds_arr[i] = temp_ds_arr[i + 1]; ds_last_ok_ms[i] = ds_last_ok_ms[i + 1];
+    ds_err_run[i] = ds_err_run[i + 1]; ds_err_total[i] = ds_err_total[i + 1];
+    char akey[16]; snprintf(akey, sizeof(akey), "ds_addr_%d", i);
+    char nkey[16]; snprintf(nkey, sizeof(nkey), "ds_nick_%d", i);
+    preferences.putBytes(akey, ds_addrs[i], 8);
+    preferences.putString(nkey, ds_nicknames[i]);
+  }
+  ds_count--;
+  char akey[16]; snprintf(akey, sizeof(akey), "ds_addr_%d", ds_count);
+  char nkey[16]; snprintf(nkey, sizeof(nkey), "ds_nick_%d", ds_count);
+  preferences.remove(akey); preferences.remove(nkey);
+  if (ds_primary > n) ds_primary--;
+  preferences.putInt(NVS_DS_COUNT, ds_count);
+  preferences.putInt(NVS_DS_PRIMARY, ds_primary);
+  temp_ds = ds_count ? temp_ds_arr[ds_primary] : NAN;
+  Serial.printf("DS18B20: sensor %d vergeten, %d over\n", n + 1, ds_count);
+  return true;
+}
+
+// v3.22: /json-sleutel per sensornummer: kamer = "f", meetpunten = ah..ao in vaste volgorde (nummer, kamer overgeslagen)
+const char* dsJsonKey(int i) {
+  if (i < 0 || i >= ds_count) return "";
+  if (i == ds_primary) return "f";
+  return DS_JSON_KEY[1 + (i < ds_primary ? i : i - 1)];
+}
+
+// v3.22: geldige meting? Kamer: −10…40 °C (verwarming). Meetpunt: elk sensorbereik (−55…125 °C, bv. kachelaanvoer).
+bool dsValid(int i) {
+  if (i < 0 || i >= ds_count) return false;
+  return i == ds_primary ? tempValid(temp_ds_arr[i]) : !isnan(temp_ds_arr[i]);
 }
 
 void loadDS18B20fromNVS() {
@@ -1285,8 +1349,7 @@ const char* sensorWarn(bool fault, bool critical = true) {
 const char* getJSON() {
   // v2.7: return type const char* (static buf) — geen heap-alloc bij elke JSON-poll
   // v2.6: schema volledig conform overnamedocument §4.2 + definitieve tabel
-  // a=uptime .. ag=ds_count, ah=Tds2, ai=Tds3 (sensor 0 = primair = zit al in f)
-  // ds_primary index weggelaten uit JSON — niet nuttig voor dashboard/GAS
+  // f = kamersensor, ah..ao = meetpunten (v3.22), ag = aantal DS18B20
 
   char pixel_on_str[32] = {0};
   for (int i = 0; i < pixels_num + (hasFx() ? 1 : 0) && i < 30; i++) {   // v3.10: + strook
@@ -1302,8 +1365,14 @@ const char* getJSON() {
   static char json[840];   // v3.7: ruimte voor ah–ao; v3.8a: u tot 30 tekens
   // v3.17: sleutels in groepsvolgorde (zelfde sleutels en waarden als voorheen; Sheet-kolommen in dezelfde volgorde)
   char tb[6][12], e_buf[12], al_buf[12], ar_buf[16];
-  for (int i = 0; i < DS_MAX_SENSORS; i++)
-    jsonTemp(i == 0 ? temp_ds : (i < ds_count ? temp_ds_arr[i] : NAN), tb[i]);   // f = primaire, ah..ao = sensor 2..6
+  // v3.22: f = kamersensor, ah..ao = meetpunten in vaste volgorde (nummer, kamer overgeslagen); meetpunt = volle bereik
+  jsonTemp(temp_ds, tb[0]);
+  for (int i = 1; i < DS_MAX_SENSORS; i++) strcpy(tb[i], "null");
+  for (int i = 0, k = 1; i < ds_count && k < DS_MAX_SENSORS; i++) {
+    if (i == ds_primary) continue;
+    if (!isnan(temp_ds_arr[i])) snprintf(tb[k], 12, "%.1f", temp_ds_arr[i]);
+    k++;
+  }
   jsonTemp(temp_dht, e_buf);
   snprintf(al_buf, sizeof(al_buf), "%.1f", scd_temp);
   if (adc_enabled && !isnan(adc_volt)) snprintf(ar_buf, sizeof(ar_buf), "%.2f", adc_volt); else strcpy(ar_buf, "null");
@@ -1312,7 +1381,7 @@ const char* getJSON() {
     // identiteit
     "\"a\":%lu,"                                    // uptime (s)
     // temperaturen
-    "\"f\":%s,\"ah\":%s,\"ai\":%s,\"aj\":%s,\"an\":%s,\"ao\":%s,"   // DS18B20 primair + 2..6 (°C of null)
+    "\"f\":%s,\"ah\":%s,\"ai\":%s,\"aj\":%s,\"an\":%s,\"ao\":%s,"   // DS18B20 kamer + meetpunten 1..5 (°C of null)
     "\"ag\":%d,"                                    // aantal DS18B20
     "\"e\":%s,"                                     // DHT22 (°C of null)
     "\"al\":%s,"                                    // SCD41 temperatuur (°C, 0 = geen meting)
@@ -1536,6 +1605,10 @@ void handleConfigRestore(AsyncWebServerRequest *request) {
   String cfg = request->getParam("cfg", true)->value();
   int ok = 0, skipped = 0;
   String skip;
+  // v3.22: DS18B20-namen en kamersensor via het adres, niet via het nummer (zoals VAKANTIEHUIZEN v1.23)
+  const int FMAX = 16;
+  uint8_t f_addr[FMAX][8]; bool f_has[FMAX] = {false}; String f_nick[FMAX];
+  int f_prim = -1;
   preferences.begin("room-config", false);
   int pos = 0;
   while (pos < (int)cfg.length()) {
@@ -1547,6 +1620,20 @@ void handleConfigRestore(AsyncWebServerRequest *request) {
     int tab = line.indexOf('\t');
     if (tab <= 0) continue;
     String key = line.substring(0, tab), val = line.substring(tab + 1);
+    if (key.startsWith("ds_addr_") || key.startsWith("ds_nick_")) {
+      int k = key.substring(8).toInt();
+      if (k >= 0 && k < FMAX) {
+        if (key[3] == 'a') {
+          f_has[k] = (val.length() == 16);
+          for (int j = 0; j < 8 && f_has[k]; j++) {
+            int hi = cfgHexNibble(val[2 * j]), lo = cfgHexNibble(val[2 * j + 1]);
+            if (hi < 0 || lo < 0) f_has[k] = false; else f_addr[k][j] = (hi << 4) | lo;
+          }
+        } else f_nick[k] = val;
+      }
+      continue;
+    }
+    if (key == "ds_primary") { f_prim = val.toInt(); continue; }
     int t = (key.length() <= 15) ? cfgFindLabel(key.c_str()) : -1;
     char rt = (t >= 0) ? CFG_LABELS[t].rt : '-';
     bool bad = false;
@@ -1576,11 +1663,23 @@ void handleConfigRestore(AsyncWebServerRequest *request) {
     if (bad) { skipped++; if (skip.length() < 300) { skip += skip.length() ? ", " : ""; skip += key; } }
     else ok++;
   }
+  // v3.22: bestandsnummer k -> nummer j van de sensor met hetzelfde adres op deze controller
+  int map[FMAX]; int matched = 0; bool anyAddr = false;
+  for (int k = 0; k < FMAX; k++) {
+    map[k] = -1;
+    if (f_has[k]) { anyAddr = true; for (int j = 0; j < ds_count; j++) if (!memcmp(f_addr[k], ds_addrs[j], 8)) { map[k] = j; matched++; break; } }
+  }
+  if (!anyAddr) for (int k = 0; k < FMAX; k++) map[k] = (k < ds_count) ? k : -1;   // bestand zonder adressen: op nummer
+  for (int k = 0; k < FMAX; k++) if (map[k] >= 0 && f_nick[k].length()) {
+    char nkey[16]; snprintf(nkey, sizeof(nkey), "ds_nick_%d", map[k]);
+    preferences.putString(nkey, f_nick[k]); ok++;
+  }
+  if (f_prim >= 0 && f_prim < FMAX && map[f_prim] >= 0) { preferences.putInt(NVS_DS_PRIMARY, map[f_prim]); ok++; }   // anders huidige keuze houden
   preferences.end();
-  Serial.printf("[CONFIG] %d instellingen teruggezet, %d overgeslagen\n", ok, skipped);
+  Serial.printf("[CONFIG] %d instellingen teruggezet (DS: %d sensoren herkend op adres), %d overgeslagen\n", ok, matched, skipped);
   char msg[480];
-  snprintf(msg, sizeof(msg), "%d instellingen teruggezet. Niet teruggezet (%d): %s. De controller herstart nu.",
-           ok, skipped, skip.length() ? skip.c_str() : "-");
+  snprintf(msg, sizeof(msg), "%d instellingen teruggezet (DS18B20: %d sensoren herkend op adres). Niet teruggezet (%d): %s. De controller herstart nu.",
+           ok, matched, skipped, skip.length() ? skip.c_str() : "-");
   request->send(200, "text/plain", msg);
   if (ok > 0) { restart_cause = CW_SAVE; restart_at = millis() + 3000UL; }   // herstart vanuit loop()
 }
@@ -2316,15 +2415,14 @@ void setup() {
           sok ? tC(b1, scd_temp) : "&mdash;", b2, b3,
           sok ? "CO&#8322;; reserve voor temperatuur en vocht" : "<b style=\"color:#c00\">geen geldige meting</b>");
       }
-      // DS18B20's: f = primaire, ah..ao = sensor 2..6 (index 1..5)
+      // DS18B20's: kamer = f, meetpunten = ah..ao (v3.22: via dsJsonKey)
       for (int i = 0; i < ds_count; i++) {
-        bool ok = tempValid(temp_ds_arr[i]);
-        const char* key = (i == ds_primary) ? "f" : (i >= 1 ? DS_JSON_KEY[i] : "");
+        bool ok = dsValid(i);
         p->print(F("<tr><td>"));
         printEsc(p, ds_nicknames[i]);
-        p->printf("</td><td data-k=\"%s\">%s</td><td></td><td></td><td><small>DS18B20 %d%s &middot; fouten op rij %u, totaal %u</small></td></tr>",
-          key, ok ? tC(b1, temp_ds_arr[i]) : "<b style=\"color:#c00\">ontbreekt</b>",
-          i + 1, i == ds_primary ? " &middot; <b>primair</b>" : "", ds_err_run[i], (unsigned)ds_err_total[i]);
+        p->printf("</td><td data-k=\"%s\">%s</td><td></td><td></td><td><small>DS18B20 %d &middot; %s &middot; fouten op rij %u, totaal %u</small></td></tr>",
+          dsJsonKey(i), ok ? tC(b1, temp_ds_arr[i]) : "<b style=\"color:#c00\">ontbreekt</b>",
+          i + 1, i == ds_primary ? "<b>kamer</b>" : "meetpunt", ds_err_run[i], (unsigned)ds_err_total[i]);
       }
       if (ds_count == 0) p->print(F("<tr><td>DS18B20</td><td><b style=\"color:#c00\">geen gevonden</b></td><td></td><td></td><td></td></tr>"));
       // Dauwpunt + alarm
@@ -2480,7 +2578,7 @@ void setup() {
       "mt('m_dw',(data.i!==undefined?data.i.toFixed(1):'\u2014')+' \u00b0C');"
       "mt('m_dws',dot(data.j==1,'#c00')+' <small>'+(data.j==1?'alarm':'geen alarm')+'</small>');"
       "document.querySelectorAll('td[data-k]').forEach(function(c){if(!c.dataset.k)return;var v=data[c.dataset.k];"
-        "c.innerHTML=ok(v)?v.toFixed(1)+' \u00b0C':'<b style=\"color:#c00\">ontbreekt</b>';});"
+        "c.innerHTML=(c.dataset.k=='f'?ok(v):(v!==null&&v!==undefined))?v.toFixed(1)+' \u00b0C':'<b style=\"color:#c00\">ontbreekt</b>';});"
       // v3.19: vermogen per lamp en totaal via /watt
       "if(document.getElementById('pwt'))fetch('/watt?'+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(function(t){"
         "var d=t.split('|'),w=d[0].split(',');w.forEach(function(v,i){var e=document.getElementById('pw'+i);"
@@ -3081,37 +3179,39 @@ server.on("/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
     serial_verbose ? " checked" : "",
     serial_interval);
 
-  // DS18B20 sectie
-  p->printf("<p style=\"margin:12px 0 4px 0;\"><b>DS18B20</b> &mdash; %d sensor(s) gevonden", ds_count);
-  if (ds_count == 0) p->print(F(" <span style=\"color:#c00;\">&mdash; controleer bedrading</span>"));
-  p->print(F("</p>"));
+  // DS18B20 sectie — v3.22: tabel per sensor (zoals VAKANTIEHUIZEN): adres, temperatuur, status, naam en rol
+  p->printf("<table style=\"margin-top:14px;\"><tr><td colspan=\"2\" style=\"background:#336699;color:#fff;font-weight:bold;padding:6px 8px;\">"
+    "Temperatuursensoren (DS18B20) &mdash; %d geregistreerd</td></tr>", ds_count);
+  if (ds_count == 0)
+    p->print(F("<tr><td colspan=\"2\" style=\"color:#c00;\">Geen sensoren &mdash; controleer de bedrading en druk op Herscan.</td></tr>"));
   for (int i = 0; i < ds_count; i++) {
-    p->print(F("<div style=\"margin:4px 0;padding:6px;background:#f5f5f5;border-radius:4px;\">"
-      "<code style=\"font-size:12px;color:#666;\">"));
-    for (int j = 0; j < 8; j++) {
-      p->printf("%02X%s", ds_addrs[i][j], j < 7 ? ":" : "");
-    }
-    p->print(F("</code>"));
-    if (!isnan(temp_ds_arr[i])) {   // v3.5: NAN = geen geldige meting
-      p->printf(" <b style=\"color:#369;\">%.1f &deg;C</b>", temp_ds_arr[i]);
-    } else {
-      p->print(F(" <b style=\"color:#c00;\">geen meting</b>"));
-    }
-    p->printf("<br><label style=\"font-size:13px;\">Nickname: "
-      "<input type=\"text\" name=\"ds_nick_%d\" value=\"%s\" style=\"width:180px;margin-top:3px;\"></label></div>",
-      i, ds_nicknames[i]);
+    bool ok = dsValid(i);
+    bool kamer = (i == ds_primary);
+    p->printf("<tr><td class=\"lbl\">Sensor %d<br><code style=\"font-size:11px;color:#888;font-weight:normal;\">", i + 1);
+    for (int j = 0; j < 8; j++) p->printf("%02X", ds_addrs[i][j]);
+    p->printf("</code></td><td class=\"inp\"><input type=\"text\" name=\"ds_nick_%d\" maxlength=\"47\" value=\"", i);
+    printEsc(p, ds_nicknames[i]);
+    p->print(F("\"><div style=\"font-size:13px;margin-top:5px;\">"));
+    if (ok) p->printf("<b style=\"color:#080;\">%.1f &deg;C</b>", temp_ds_arr[i]);
+    else    p->print(F("<b style=\"color:#c00;\">geen antwoord</b>"));
+    int k = 0; const char* key = dsJsonKey(i);
+    for (int q = 0; q < DS_MAX_SENSORS; q++) if (!strcmp(key, DS_JSON_KEY[q])) k = q;
+    if (k == 0) p->print(F(" &middot; <span style=\"color:#666;\">/json f, Sheet Temp2</span>"));
+    else        p->printf(" &middot; <span style=\"color:#666;\">/json %s, Sheet Tds%d</span>", key, k + 1);
+    p->printf("<br><label><input type=\"radio\" name=\"ds_primary\" value=\"%d\"%s> kamersensor</label>"
+      " <span style=\"color:#666;\">%s</span>",
+      i, kamer ? " checked" : "", kamer ? "&mdash; stuurt de verwarming" : "(nu meetpunt: enkel tonen en loggen)");
+    if (!ok && !kamer)
+      p->printf(" &middot; <a href=\"/ds_forget?i=%d\" onclick=\"return confirm('Sensor %d vergeten? De nummers erboven schuiven op, met hun naam.');\">vergeten</a>", i, i + 1);
+    else if (!ok)
+      p->print(F("<br><span style=\"color:#c00;\">kamersensor: kies eerst een andere om hem te vergeten</span>"));
+    p->print(F("</div></td></tr>"));
   }
-
-  p->print(F("<div style=\"margin:8px 0;\"><label><b>Primaire sensor: </b><select name=\"ds_primary\" style=\"padding:4px;\">"));
-  for (int i = 0; i < ds_count; i++) {
-    p->printf("<option value='%d'%s>%s", i, i == ds_primary ? " selected" : "", ds_nicknames[i]);
-    if (!isnan(temp_ds_arr[i])) p->printf(" (%.1f \xC2\xB0""C)", temp_ds_arr[i]);  // v3.5
-    p->print(F("</option>"));
-  }
-  p->print(F("</select></label>"
-    " &nbsp; <a href=\"/rescan_ds\" onclick=\"return confirm('Rescan uitvoeren?');\" "
-    "style=\"background:#369;color:#fff;padding:6px 14px;border-radius:5px;text-decoration:none;font-size:13px;\">Rescan 1-Wire</a>"
-    "</div>"
+  p->print(F("<tr><td colspan=\"2\" style=\"font-size:12px;color:#666;\">Precies één kamersensor; de andere zijn meetpunten. "
+    "Welke is welke? Warm één sensor in je hand op en herlaad de pagina, of vergelijk het adres met het configbestand. "
+    "Naam en rol horen bij het adres: Herscan houdt bekende sensoren op hun nummer, nieuwe komen achteraan.</td></tr></table>"
+    "<div style=\"margin:8px 0;\"><a href=\"/rescan_ds\" onclick=\"return confirm('Herscan nu? Niet-opgeslagen wijzigingen hierboven gaan verloren.');\" "
+    "style=\"background:#369;color:#fff;padding:6px 14px;border-radius:5px;text-decoration:none;font-size:13px;\">Herscan DS18B20-bus</a></div>"
     "<div style=\"text-align:center;margin-top:16px;\">"
     "<button type=\"submit\" class=\"btn\">Opslaan &amp; Reboot</button>"
     "<button type=\"button\" class=\"btn btn-red\" onclick=\"if(confirm('Alles wissen?')) location.href='/factory_reset';\">Factory Reset</button>"
@@ -3156,7 +3256,7 @@ server.on("/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
     "<a class=\"btn\" id=\"cfgview\" href=\"/config.json\" target=\"_blank\">Bekijken</a> "
     "<a class=\"btn\" id=\"cfgdl\" href=\"/config.json?dl=1\">Downloaden</a>"
     "<p style=\"font-size:13px;color:#555;margin-top:14px;\"><b>Terugzetten</b> (bv. op een nieuwe controller): kies een configbestand, "
-    "controleer het voorbeeld en bevestig. Wachtwoorden, WiFi-naam en DS18B20-adressen worden niet overschreven. Daarna herstart de controller.</p>"
+    "controleer het voorbeeld en bevestig. Wachtwoorden, WiFi-naam en DS18B20-adressen worden niet overschreven; DS18B20-namen en de kamersensor gaan naar de sensor met hetzelfde adres. Daarna herstart de controller.</p>"
     "<input type=\"file\" id=\"cfgfile\" accept=\".json,application/json\">"
     "<div id=\"cfgprev\" style=\"font-size:12px;margin-top:8px;\"></div>"
     "<script>(function(){var d=new Date();var s=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);"
@@ -3326,7 +3426,7 @@ server.on("/save_settings", HTTP_ANY, [](AsyncWebServerRequest *request) {   // 
     }
   }
   if (request->hasArg("ds_primary")) {
-    int prim = constrain(request->arg("ds_primary").toInt(), 0, DS_MAX_SENSORS - 1);
+    int prim = constrain(request->arg("ds_primary").toInt(), 0, max(ds_count - 1, 0));
     preferences.putInt(NVS_DS_PRIMARY, prim);
   }
 
@@ -3375,6 +3475,20 @@ server.on("/save_settings", HTTP_ANY, [](AsyncWebServerRequest *request) {   // 
       "<a href='/settings' style='color:#336699;'>← Terug naar Settings</a>"
       "</h2>"
       "<script>setTimeout(()=>location.href='/settings',2500);</script>");
+  });
+
+  // v3.22: /ds_forget?i=n — één sensor vergeten (enkel "geen antwoord" en niet de kamersensor); uitgevoerd in loop()
+  server.on("/ds_forget", HTTP_GET, [](AsyncWebServerRequest *request) {
+    crumbW(CW_OTHER);
+    int n = request->hasParam("i") ? request->getParam("i")->value().toInt() : -1;
+    if (n < 0 || n >= ds_count || n == ds_primary || !isnan(temp_ds_arr[n])) {
+      request->send(400, "text/plain; charset=utf-8", "Niet vergeten: enkel een sensor die niet antwoordt en niet de kamersensor is.");
+      return;
+    }
+    ds_forget_req = n;
+    request->send(200, "text/html; charset=utf-8",
+      "<h2 style='text-align:center;padding:30px;color:#336699;'>Sensor vergeten...</h2>"
+      "<script>setTimeout(()=>location.href='/settings',1500);</script>");
   });
 
   // v3.4.5: ongebruikte NVS-naamruimtes wissen — uitgevoerd in loop(), daarna herstart
@@ -3735,7 +3849,11 @@ void loop() {
     rescan_ds_requested = false;
     scanDS18B20();
     readDS18B20temps();
-    Serial.printf("[RESCAN] DS18B20: %d sensor(s) gevonden\n", ds_count);
+    Serial.printf("[RESCAN] DS18B20: %d sensor(s) geregistreerd\n", ds_count);
+  }
+  if (ds_forget_req >= 0) {   // v3.22
+    int n = ds_forget_req; ds_forget_req = -1;
+    dsForget(n);   // zelfde taak als dsReadResults(): geen botsing (de conversie zelf is een broadcast)
   }
 
   kwhTick();   // v3.20
