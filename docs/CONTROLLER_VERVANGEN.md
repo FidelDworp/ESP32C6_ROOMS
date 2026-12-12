@@ -10,7 +10,7 @@ Werkt het ergens niet, stop dan en vraag het aan Filip (of aan Claude, met een f
 
 | Room | Vast IP | Adres in de browser | Configbestand in `bin/` |
 |---|---|---|---|
-| Eetplaats (room80) | `192.168.0.80` | http://eetplaats.local/ | `Eetplaats_config_2026-12-09.json` |
+| Eetplaats (room80) | `192.168.0.80` | http://eetplaats.local/ | `Eetplaats_config_2026-12-12.json` |
 | B&B | `192.168.0.75` | http://b-b.local/ (of het IP) | `BB_config_2026-12-09.json` |
 | Badkamer · Inkom · Keuken · Wasplaats · Zitplaats | `.76` · `.77` · `.78` · `.79` · `.81` | `http://<kamernaam>.local/` | na hun overstap op de ESP32 |
 
