@@ -1,4 +1,4 @@
-// ESP32-C6 ROOM v3.20 — 5 dec 2026 — zonder Matter
+// ESP32-C6 ROOM v3.21 — 12 dec 2026 — zonder Matter
 // Zarlar thuisautomatisering — Room controller, één sketch voor alle kamers (verschillen = /settings, NVS)
 // Filip Delannoy — Zarlardinge (BE) — repo FidelDworp/ESP32C6_ROOMS
 //
@@ -6,6 +6,9 @@
 //   schetsmap (Custom: nvs 20 KB, otadata 8 KB, app0/app1 6 MB, spiffs ~4 MB). Seriële monitor en eerste flash via de
 //   USB-C-poort "UART" (115200 baud); de poort "USB" (IO12/IO13) wordt niet gebruikt. Daarna alles via OTA (/update).
 //
+// v3.21 (12dec26): OTA aanvaardt enkel ROOM-firmware: herkenningstekst ROOM_FW_ID in de firmware; /update zoekt die
+//                 tijdens het opladen en breekt af (Update.abort, vóór Update.end) als hij ontbreekt. Aanleiding:
+//                 11/12 per vergissing de VAKANTIEHUIZEN-sketch op de B&B. Geen /json-wijziging.
 // v3.20 (5dec26):  kWh-teller (zoals VAKANTIEHUIZEN v1.19): elke s W × tijd per lamp opgeteld; NVS (kwh_px, kwh_rst) om
 //                 het kwartier en vóór elke geplande herstart; knop "Op 0" op /advanced (datum van de browser).
 //                 /json: nieuwe sleutels pw (W nu, totaal) en kwh (sinds reset), na p. /watt: "W;kWh" per lamp.
@@ -148,7 +151,31 @@ void releaseUsbPins() {
   usb_serial_jtag_ll_phy_enable_pad(false);
 }
 
-#define ROOM_VERSION "v3.20"  // v3.2: enige plaats met het versienummer
+#define ROOM_VERSION "v3.21"  // v3.2: enige plaats met het versienummer
+// v3.21: herkenningstekst — zit in elke ROOM-firmware; /update weigert een bestand zonder (andere sketch)
+const char ROOM_FW_ID[] = "ZARLAR-ROOM-FW-ID";
+static bool   ota_id_found = false;
+static uint8_t ota_id_tail[sizeof(ROOM_FW_ID)];   // laatste bytes van het vorige stuk (tekst over twee stukken)
+static size_t ota_id_tail_len = 0;
+static bool otaFindId(const uint8_t* b, size_t n) {
+  const size_t L = sizeof(ROOM_FW_ID) - 1;
+  for (size_t i = 0; i + L <= n; i++) if (b[i] == 'Z' && memcmp(b + i, ROOM_FW_ID, L) == 0) return true;
+  return false;
+}
+static void otaScanId(const uint8_t* data, size_t len) {
+  if (ota_id_found || len == 0) return;
+  const size_t T = sizeof(ROOM_FW_ID) - 2;                    // staart = lengte tekst - 1
+  uint8_t join[2 * sizeof(ROOM_FW_ID)];                       // staart van vorig stuk + begin van dit stuk
+  size_t m = min(len, T);
+  memcpy(join, ota_id_tail, ota_id_tail_len); memcpy(join + ota_id_tail_len, data, m);
+  if (otaFindId(join, ota_id_tail_len + m) || otaFindId(data, len)) { ota_id_found = true; return; }
+  if (len >= T) { memcpy(ota_id_tail, data + len - T, T); ota_id_tail_len = T; }
+  else {                                                      // kort stuk: oude staart aanvullen
+    size_t keep = min(ota_id_tail_len, T - len);
+    memmove(ota_id_tail, ota_id_tail + ota_id_tail_len - keep, keep);
+    memcpy(ota_id_tail + keep, data, len); ota_id_tail_len = keep + len;
+  }
+}
 
 // v3.2: reden van de laatste herstart, leesbaar
 esp_reset_reason_t boot_reason = ESP_RST_UNKNOWN;
@@ -2671,6 +2698,7 @@ function wacht(){
       Serial.printf("Bestand: %s (%u bytes)\n", filename.c_str(), request->contentLength());
       ota_err[0] = 0;
       ota_done = false;
+      ota_id_found = false; ota_id_tail_len = 0;   // v3.21
       if (Update.isRunning()) {              // v3.5.1: vorige (afgebroken) upload opruimen
         Serial.println("[OTA] Vorige onvolledige upload afgebroken");
         Update.abort();
@@ -2689,6 +2717,7 @@ function wacht(){
       }
       if (ota_err[0]) Serial.printf("[OTA] Geweigerd: %s\n", ota_err);
     }
+    if (ota_err[0] == 0) otaScanId(data, len);   // v3.21
     if (ota_err[0] == 0 && Update.write(data, len) != len) {
       Update.printError(Serial);
       snprintf(ota_err, sizeof(ota_err), "schrijven mislukt: %s", Update.errorString());
@@ -2697,6 +2726,11 @@ function wacht(){
     if (millis() - lastPrint > 1000) {
       lastPrint = millis();
       Serial.printf("Geüpload: %u/%u bytes\n", index + len, request->contentLength());
+    }
+    if (final && ota_err[0] == 0 && !ota_id_found) {   // v3.21: andere sketch → niet activeren
+      strlcpy(ota_err, "geen ROOM-firmware (herkenningstekst ontbreekt): kies ESP32_C6_ROOM_...ino.bin", sizeof(ota_err));
+      Update.abort();
+      Serial.printf("[OTA] Geweigerd: %s\n", ota_err);
     }
     if (final && ota_err[0] == 0) {
       if (Update.end(true)) {

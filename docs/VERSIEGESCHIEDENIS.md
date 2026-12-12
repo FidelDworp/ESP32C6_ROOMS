@@ -6,7 +6,8 @@ Samengevat. Elke versie in detail: de git-geschiedenis van de repo. Versienummer
 
 | Versie | Datum | Wat |
 |---|---|---|
-| **v3.20** | 5/12/2026 | **kWh-teller** per lamp en totaal (NVS om het kwartier en vóór een herstart, knop "Op 0"); `/json` `pw` en `kwh` |
+| **v3.21** | 12/12/2026 | **OTA enkel ROOM-firmware:** herkenningstekst in de firmware, `/update` breekt af zonder (na de vergissing met de VAKANTIEHUIZEN-sketch op de B&B, 11/12) |
+| v3.20 | 5/12 | **kWh-teller** per lamp en totaal (NVS om het kwartier en vóór een herstart, knop "Op 0"); `/json` `pw` en `kwh` |
 | v3.19 | 5/12 | Vermogen live op `/advanced` via nieuw adres `/watt` (elke 3 s); geen `/json`-wijziging |
 | v3.18 | 5/12 | **Vermogen per lamp:** W per pixel en voor de strook in `/settings` (NVS `px_watt`, ook in de config-export); `/advanced` toont vermogen nu per lamp en het totaal |
 | v3.17 | 5/12 | **`/json` in groepsvolgorde** (identiteit · temperaturen · vocht/lucht · verwarming · licht/beweging · verlichting · in/uitgangen · diagnose); zelfde 38 sleutels en waarden |

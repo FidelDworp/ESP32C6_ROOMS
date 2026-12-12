@@ -8,11 +8,11 @@ Gemeenschappelijk voor alle rooms. Wat er in een room zit (pinnen, opties): [ROO
 
 **USB:** voeding, eerste flash en seriële monitor (115200) via de poort **"UART"** van de devkit, nooit via "USB" (IO12/IO13 zijn shield-pinnen).
 
-**OTA:** enkel `ESP32_C6_ROOM.ino.bin` (of de `.bin` uit `bin/`) op `http://<ip>/update`. De pagina toont een voortgangsbalk, meldt "Terug online" en gaat naar `/advanced`. Een volledig bestand (`…_VOLLEDIG`, `.merged`, `.bootloader`, `.partitions`) kan via OTA het bord onopstartbaar maken: `/update` weigert het op naam en op inhoud (byte 32 = magic `0xABCD5432`), vóór er iets geschreven wordt.
+**OTA:** enkel `ESP32_C6_ROOM.ino.bin` (of de `.bin` uit `bin/`) op `http://<ip>/update`. De pagina toont een voortgangsbalk, meldt "Terug online" en gaat naar `/advanced`. Een volledig bestand (`…_VOLLEDIG`, `.merged`, `.bootloader`, `.partitions`) kan via OTA het bord onopstartbaar maken: `/update` weigert het op naam en op inhoud (byte 32 = magic `0xABCD5432`), vóór er iets geschreven wordt. **Sinds v3.21** aanvaardt `/update` enkel ROOM-firmware: de herkenningstekst `ROOM_FW_ID` ("ZARLAR-ROOM-FW-ID") moet in het bestand staan, anders `Update.abort()` vóór `Update.end()` (de oude firmware blijft draaien). Gevolg: een ROOM-versie van vóór v3.21 kan niet meer via OTA teruggezet worden, enkel via USB. De app-beschrijving helpt hier niet: bij Arduino heeft elke sketch dezelfde projectnaam.
 
 **Van op afstand** (Mac via mobiele data + Tailscale; **niet** via de wifi in Nieuwpoort, die gebruikt ook 192.168.0.x):
 ```
-curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP32C6_ROOMS/main/bin/ESP32_C6_ROOM_v3.20.ino.bin
+curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP32C6_ROOMS/main/bin/ESP32_C6_ROOM_v3.21.ino.bin
 ls -l ~/Downloads/room.bin
 curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 ```
