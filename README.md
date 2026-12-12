@@ -32,7 +32,7 @@ Zoals ze nu in `/settings` staan. De volledige lijst staat in de configbestanden
 | Vermogen per lamp (W bij vol aan) | 20 · 30 · 18 · 20 · 20, strook 60 (schattingen) | nog te meten per zekering |
 | DS18B20 (rol) | 1 (kamer) | 1 (kamer) |
 
-**DS18B20-meetpunten** (`/json` `ah`…`ao` = Sheet Tds2…Tds6, in de volgorde van de sensornummers, kamersensor overgeslagen): nog geen. Gepland: ZITPL collector aanvoer/retour, kachel aanvoer/retour.
+**DS18B20-meetpunten** (`/json` `ah`…`ao` = Sheet Tds2…Tds6, in de volgorde van de sensornummers, kamersensor overgeslagen): nog geen. Gepland: ZITPL collector vloerverwarming aanvoer/retour. De twee houtkachels (schuur en woning) worden op de ECO-boiler gemeten, waar ze in de boiler gaan.
 
 ## Documenten
 
