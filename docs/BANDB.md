@@ -28,11 +28,34 @@ Regels voor Powerpixels: [ROOM_STANDAARD §1.3](ROOM_STANDAARD.md#13-pixel-line-
 - Nummering zoals op de plaat (29/11): pixel 0 = eerste Powerpixel na de B&B-ESP32, de strook hangt aan de uitgang van pixel 4. Het schema van 5/12 nummert zo.
 - In `/settings`: **5 gewone pixels** (eigen kleur wit) + effectstrook van **12** pixels "Treden". De modus is per pixel vrij te kiezen.
 - **Vervangen 5/12:** Powerpixel 1 (Badkamer) gaf de data door, maar hield alle drie de kanalen aan, ook de indicatieledjes; vermoedelijk soldeerschade aan een halfgeleider. Na vervanging werkt alles. Zelfde symptoom later: eerst de schakelaar loskoppelen, dan de Powerpixel vervangen.
-- **Spanlampen = Paulmann CorDuo Mac II (94434)**: 5 spots GU5,3, op 2,5 mm² geïsoleerde spandraad (24 m besteld, 14/12), gevoed door Powerpixel 4 op 12 V DC (de Paulmann-trafo niet gebruiken). Uitbreiden: losse CorDuo-spots (dezelfde klemmen), of gewone 12V-lampjes met een aftakklem per draad: **T-tap blauw (0,75–2,5 mm²)**, in voorraad, met vrouwelijke faston aan het lampje (vaste plek; eerst één testen), of **Posi-Tap** (verschuifbaar) en een GU5,3-fitting met MR16-LED (gelijkrichter, polariteit vrij). Grens: de zekering van 4 A (±48 W) en de Powerpixel; daarna W van pixel 4 in `/settings` aanpassen. Eerst één lampje testen op PWM (flikkeren/zoemen). Zelfde soort spanlampen in de **dressing** en de **gang/inkom**.
+- **Spanlampen:** Paulmann CorDuo Mac II, zie hieronder.
 - **Fix-draadjes** van de vijf Powerpixels naar **+12V**, via een eigen zekering van 2 A in het 12V-blok.
 - De drie schakelaars zijn van Maarten (twee aan de ingangsdeur, één in de badkamer). Ze blijven, parallel over OUT–GND: faalveilig zonder domotica, maar de controller ziet niet dat een lamp via de schakelaar brandt.
 - Bewust **niet** gedaan: de R/G/B-kanalen van één Powerpixel over drie kringen verdelen (zou 2 printjes besparen, maar maakt de sketch complexer).
 - **Nog te beslissen** (met Mireille, Maarten en Céline): de ongebruikte lijnen **Douche rechts**, **Douche links** en **Leeslampje mansarde** (kleinste bed op de halve verdieping). Elk zou een eigen Powerpixel krijgen.
+
+
+### Spanlampen (Paulmann CorDuo Mac II, 94434)
+
+5 spots GU5,3 op **2,5 mm² geïsoleerde spandraad** (24 m besteld, 14/12), gevoed door **Powerpixel 4 op 12 V DC** (de Paulmann-trafo wordt niet gebruikt). Zelfde soort spanlampen in de **dressing** en de **gang/inkom**.
+
+**Uitbreiden** (grens: zekering 4 A ≈ 48 W en de Powerpixel; daarna W van pixel 4 in `/settings` aanpassen; eerst één lampje testen op PWM-dimmen, sommige goedkope LED's flikkeren of zoemen):
+- losse CorDuo-spots (zelfde klemmen als de 5 spots), of
+- gewone 12V-lampjes met een **aftakklem per draad**: **T-tap blauw** (0,75–2,5 mm², in voorraad) of **Posi-Tap 12-18 AWG** (verschuifbaar, te bestellen). Liefst MR16-LED's in een GU5,3-fitting: gelijkrichter, polariteit vrij.
+
+**T-tap gebruiken** (blauw, één per spandraad):
+1. **Eerst testen** op een overschot spandraad: past de draad met mantel in de klem, en meet je na het dichtdrukken 0 Ω tussen draad en vlakstekker?
+2. **+ markeren:** beide spandraden zien er hetzelfde uit; zet een stukje rode tape op de + bij de voeding (niet nodig bij lampjes met gelijkrichter).
+3. **Plek kiezen:** het mesje snijdt in mantel en koper, dus de klem blijft op die plek (verschuiven laat een snee met blank koper: krimpkous of tape erover). Niet vlak naast een spaninrichting.
+4. **Klem openklappen, spandraad in de doorlopende goot leggen**, dichtklappen en met een **platte tang recht dichtdrukken** tot het lipje klikt. Tweede klem op de andere draad, op dezelfde hoogte.
+5. **Lampje:** aan elk draadje een **blauwe vrouwelijke faston** krimpen (in hetzelfde doosje) en op de vlakstekkers steken. Zo blijft het lampje los te koppelen.
+6. **Licht en klein houden:** het lampje hangt aan de klem; niets zwaars.
+
+![Paulmann spot aan de spandraad](fotos/spanlampen_paulmann_spot.jpg)
+
+![Paulmann CorDuo Mac II en losse spot (Conrad)](fotos/spanlampen_paulmann_corduo_conrad.jpg)
+
+![T-tap-klemmen: blauw = 0,75–2,5 mm²](fotos/spanlampen_t-tap_klemmen.jpg)
 
 ## 3. Voeding en zekeringen
 
