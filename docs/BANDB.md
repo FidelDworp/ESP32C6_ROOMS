@@ -22,7 +22,7 @@ Regels voor Powerpixels: [ROOM_STANDAARD §1.3](ROOM_STANDAARD.md#13-pixel-line-
 | 1 | TRIO | Badkamer: glasdallen 3 A + WC 1 A | 4 A | 5 A | ✅ S3 badkamer | manueel |
 | 2 | TRIO | Tafelspot (lamp nog te kiezen) | ≤ 2 A | 2 A | ✅ S2 ingangsdeur | manueel |
 | 3 | TRIO | Bedlampjes (bolletjes 0,1 A) + **ledstrip vloermat ingang** (±1 m, 0,5 A) | ±0,6 A | 2 A | — | nachtlampje (brandt als het donker is, uit in bed-modus) |
-| 4 | TRIO | **Spanlampen** | ±3 A | 4 A | ✅ S1 ingangsdeur | beweging MOV1 |
+| 4 | TRIO | **Spanlampen** (5 × 4,5 W GU5,3) | ±1,9 A | 4 A | ✅ S1 ingangsdeur | beweging MOV1 |
 | strook | 12 gewone pixels | **Treden**: 3 naar de badkamer, 9 aan de voet van het bed | — | — | — | één voor één ademen |
 
 - Nummering zoals op de plaat (29/11): pixel 0 = eerste Powerpixel na de B&B-ESP32, de strook hangt aan de uitgang van pixel 4. Het schema van 5/12 nummert zo.
@@ -37,9 +37,9 @@ Regels voor Powerpixels: [ROOM_STANDAARD §1.3](ROOM_STANDAARD.md#13-pixel-line-
 
 ### Spanlampen (Paulmann CorDuo Mac II, 94434)
 
-5 spots GU5,3 op **2,5 mm² geïsoleerde spandraad** (24 m besteld, 14/12), gevoed door **Powerpixel 4 op 12 V DC** (de Paulmann-trafo wordt niet gebruikt). Zelfde soort spanlampen in de **dressing** en de **gang/inkom**.
+5 spots GU5,3 met LED's van **4,5 W / 12 V** (samen ≈ 22,5 W) op **2,5 mm² geïsoleerde spandraad** (24 m besteld, 14/12), gevoed door **Powerpixel 4 op 12 V DC** (de Paulmann-trafo wordt niet gebruikt). Zelfde soort spanlampen in de **dressing** en de **gang/inkom**.
 
-**Uitbreiden** (grens: zekering 4 A ≈ 48 W en de Powerpixel; daarna W van pixel 4 in `/settings` aanpassen; eerst één lampje testen op PWM-dimmen, sommige goedkope LED's flikkeren of zoemen):
+**Uitbreiden** (grens: zekering 4 A ≈ 48 W, dus ruim 25 W over, en de Powerpixel; daarna W van pixel 4 in `/settings` aanpassen; eerst één lampje testen op PWM-dimmen, sommige goedkope LED's flikkeren of zoemen):
 - losse CorDuo-spots (zelfde klemmen als de 5 spots), of
 - gewone 12V-lampjes met een **aftakklem per draad**: **T-tap blauw** (0,75–2,5 mm², in voorraad) of **Posi-Tap 12-18 AWG** (verschuifbaar, te bestellen). Liefst MR16-LED's in een GU5,3-fitting: gelijkrichter, polariteit vrij.
 
