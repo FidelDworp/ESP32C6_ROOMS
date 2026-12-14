@@ -14,8 +14,9 @@ Gemeenschappelijk voor alle rooms. Wat er in een room zit (pinnen, opties): [ROO
 ```
 curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP32C6_ROOMS/main/bin/ESP32_C6_ROOM_v3.22.ino.bin
 ls -l ~/Downloads/room.bin
-curl -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
+curl -H "Expect:" --max-time 300 -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 ```
+`-H "Expect:"` is nodig: zonder wacht curl op een akkoord van de controller en breekt de upload bij zwak Wi-Fi af ("Broken pipe", B&B 14/12).
 
 **Nieuw bord zonder Arduino IDE:** `bin/…_VOLLEDIG.bin` (bootloader + partitietabel + firmware) op adres `0x0` via https://espressif.github.io/esptool-js/ in Chrome/Edge, zie [CONTROLLER_VERVANGEN](CONTROLLER_VERVANGEN.md).
 
