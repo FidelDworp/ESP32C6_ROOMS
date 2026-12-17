@@ -1,4 +1,4 @@
-// ESP32-C6 ROOM v3.24 — 17 dec 2026 — zonder Matter
+// ESP32-C6 ROOM v3.25 — 17 dec 2026 — zonder Matter
 // Zarlar thuisautomatisering — Room controller, één sketch voor alle kamers (verschillen = /settings, NVS)
 // Filip Delannoy — Zarlardinge (BE) — repo FidelDworp/ESP32C6_ROOMS
 //
@@ -6,6 +6,11 @@
 //   schetsmap (Custom: nvs 20 KB, otadata 8 KB, app0/app1 6 MB, spiffs ~4 MB). Seriële monitor en eerste flash via de
 //   USB-C-poort "UART" (115200 baud); de poort "USB" (IO12/IO13) wordt niet gebruikt. Daarna alles via OTA (/update).
 //
+// v3.25 (17dec26): OUDE PIXEL-RESTJES IN NVS OPRUIMEN (to-do 2e). Bij de opstart enkel pixel_nick_N voor de gewone
+//                 pixels aanmaken (was altijd 0-29) en wissen: pixel_nick_N en pixel_user_on_N vanaf het aantal pixels,
+//                 pixel_on_N boven FXI. pixel_on_<FXI> blijft (aan/uit van de effectstrook). Meer pixels instellen geeft
+//                 de nieuwe gewoon een standaardnaam. Een teruggezet configbestand met restjes wordt bij de volgende
+//                 opstart ook opgekuist.
 // v3.24 (17dec26): BRON DAG/NACHT VOOR HET NACHTLAMPJE (FiDel 17/12, zoals ACCESS v0.3.11). Instelling "dn_src":
 //                 0 = LDR (kamer, = vroeger, standaard), 1 = zonklok (NOAA Zarlardinge 50,78 N 3,84 O, zenit 90,833°,
 //                 marge "sun_marge" min; klok uit de Date-header van http://www.google.com/generate_204, bij de start en
@@ -177,7 +182,7 @@ void releaseUsbPins() {
   usb_serial_jtag_ll_phy_enable_pad(false);
 }
 
-#define ROOM_VERSION "v3.24"  // v3.2: enige plaats met het versienummer
+#define ROOM_VERSION "v3.25"  // v3.2: enige plaats met het versienummer
 // v3.21: herkenningstekst — zit in elke ROOM-firmware; /update weigert een bestand zonder (andere sketch)
 const char ROOM_FW_ID[] = "ZARLAR-ROOM-FW-ID";
 static bool   ota_id_found = false;
@@ -2065,6 +2070,14 @@ void setup() {
   // v2.10: char[30][32] — geen heap-alloc per nickname
   for (int i = 0; i < 30; i++) {
     char nickkey[24]; snprintf(nickkey, sizeof(nickkey), "%s%d", NVS_PIXEL_NICK_BASE, i);
+    if (i >= pixels_num) {   // v3.25: restjes van vroegere pixels wissen
+      char k2[24];
+      if (preferences.isKey(nickkey)) preferences.remove(nickkey);
+      snprintf(k2, sizeof(k2), "%s%d", NVS_PIXEL_USER_ON_BASE, i); if (preferences.isKey(k2)) preferences.remove(k2);
+      snprintf(k2, sizeof(k2), "%s%d", NVS_PIXEL_ON_BASE, i);      if (i > pixels_num && preferences.isKey(k2)) preferences.remove(k2);   // pixel_on_<FXI> blijft
+      pixel_nicknames[i][0] = '\0';
+      continue;
+    }
     String tmp = preferences.getString(nickkey, "");
     if (tmp.isEmpty()) {
       // Genereer default nickname
