@@ -101,5 +101,5 @@ $('sl').addEventListener('change',function(){knop('/set_setpoint?setpoint='+this
 $('kl').addEventListener('change',function(){var v=this.value;
  knop('/setcolor?r='+parseInt(v.substr(1,2),16)+'&g='+parseInt(v.substr(3,2),16)+'&b='+parseInt(v.substr(5,2),16));});
 if(CFG.spmin)$('sl').min=CFG.spmin;  /* v3.8 */
-$('ver').textContent=CFG.ver||'';tegels();ververs();setInterval(ververs,3000);
+$('ver').textContent=(CFG.dn?'nachtlampje: '+CFG.dn+'  ·  ':'')+(CFG.ver||'');tegels();ververs();setInterval(ververs,3000);
 </script></body></html>)HTML";

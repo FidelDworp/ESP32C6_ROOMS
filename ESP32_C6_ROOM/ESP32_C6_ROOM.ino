@@ -1,4 +1,4 @@
-// ESP32-C6 ROOM v3.23 — 17 dec 2026 — zonder Matter
+// ESP32-C6 ROOM v3.24 — 17 dec 2026 — zonder Matter
 // Zarlar thuisautomatisering — Room controller, één sketch voor alle kamers (verschillen = /settings, NVS)
 // Filip Delannoy — Zarlardinge (BE) — repo FidelDworp/ESP32C6_ROOMS
 //
@@ -6,6 +6,15 @@
 //   schetsmap (Custom: nvs 20 KB, otadata 8 KB, app0/app1 6 MB, spiffs ~4 MB). Seriële monitor en eerste flash via de
 //   USB-C-poort "UART" (115200 baud); de poort "USB" (IO12/IO13) wordt niet gebruikt. Daarna alles via OTA (/update).
 //
+// v3.24 (17dec26): BRON DAG/NACHT VOOR HET NACHTLAMPJE (FiDel 17/12, zoals ACCESS v0.3.11). Instelling "dn_src":
+//                 0 = LDR (kamer, = vroeger, standaard), 1 = zonklok (NOAA Zarlardinge 50,78 N 3,84 O, zenit 90,833°,
+//                 marge "sun_marge" min; klok uit de Date-header van http://www.google.com/generate_204, bij de start en
+//                 elke 6 u, geldig 48 u; geen SNTP), 2 = ACCESS "dn_peer" (elke 60 s /json, "nt" enkel als "lb" = 0;
+//                 geldig 3 min; anders zonklok). Geen werkende bron: nacht. Enkel het NACHTLAMPJE volgt de bron
+//                 (lampNight); MOV-pixels blijven op LDR-donker (is_dark). Overgang van de bron wist de handmatige tik
+//                 op nachtlampjes. /settings: keuze, IP, marge en de actieve bron met de zontijden; landingspagina: bron
+//                 in de voet. Live toe te passen (v3.23). /json ongewijzigd ("o" = LDR-donker). Nieuwe NVS: dn_src, dn_peer,
+//                 sun_marge (ook in het configbestand).
 // v3.23 (17dec26): OPSLAAN ZONDER HERSTART WAAR HET KAN (FiDel 17/12). /save_settings vergelijkt eerst: verandert
 //                 kamernaam, Wi-Fi, vast IP, aantal pixels, SCD41/MOV2/thermostaat/ADC aan-uit of een SCD41-instelling,
 //                 dan bewaren en herstarten zoals voorheen (de melding noemt wat). Anders bewaren en meteen toepassen in
@@ -55,6 +64,7 @@
 #include <AsyncTCP.h>
 #include <ESPAsyncWebServer.h>
 #include <Update.h>           // Voor OTA update
+#include <HTTPClient.h>       // v3.24: klok (Date-header) en dag/nacht van een ACCESS
 #include "esp_cpu.h"          // v3.4.4: klokteller voor de DHT22-uitlezing
 #include "driver/gpio.h"     // v3.4.4: gpio_get_level
 #include "nvs.h"             // v3.4.4: NVS-bezetting in Diagnose
@@ -79,6 +89,9 @@ const CfgLabel CFG_LABELS[] = {
   {"co2_hi",          "CO2 voor 100 % ventilatie (ppm)", 's', 'i'},
   {"home_mode",       "Thuis/weg-modus (instelling)", 's', 'i'},
   {"ldr_dark",        "LDR donker-drempel", 's', 'i'},
+  {"dn_src",          "Nachtlampje: bron dag/nacht (0 LDR, 1 zonklok, 2 ACCESS)", 's', 'c'},
+  {"dn_peer",         "Nachtlampje: IP van de ACCESS", 's', 's'},
+  {"sun_marge",       "Zonklok: marge (min, nacht = onder + marge .. op - marge)", 's', 'i'},
   {"ldr_inv",         "LDR-drempel al op de nieuwe schaal (1 = ja)", 's', 'b'},
   {"light_thresh",    "Lichtdrempel", 's', 'i'},
   {"mov_window",      "Bewegingsvenster (ms)", 's', 'L'},
@@ -164,7 +177,7 @@ void releaseUsbPins() {
   usb_serial_jtag_ll_phy_enable_pad(false);
 }
 
-#define ROOM_VERSION "v3.23"  // v3.2: enige plaats met het versienummer
+#define ROOM_VERSION "v3.24"  // v3.2: enige plaats met het versienummer
 // v3.21: herkenningstekst — zit in elke ROOM-firmware; /update weigert een bestand zonder (andere sketch)
 const char ROOM_FW_ID[] = "ZARLAR-ROOM-FW-ID";
 static bool   ota_id_found = false;
@@ -621,7 +634,14 @@ uint8_t px_ovr[30];           // 1 = altijd aan (beweging, persistent) / handmat
 bool    px_ovr_on[30];        // nachtlampje: gewenste stand tijdens handmatige omschakeling
 bool    px_col_en[30];        // eigen kleur aan
 uint8_t px_col[30][3];        // eigen kleur RGB
-int     last_dark_state = -1; // nachtlampje: overgang dag/nacht wist de handmatige omschakeling
+int     last_dark_state = -1; // nachtlampje: overgang dag/nacht wist de handmatige omschakeling (v3.24: van lampNight)
+// v3.24: bron dag/nacht voor het nachtlampje
+uint8_t  dn_src = 0;           // 0 LDR (kamer), 1 zonklok, 2 ACCESS
+char     dn_peer[16] = "";     // IP van de ACCESS
+int      sun_marge = 0;        // min
+uint32_t clk_epoch = 0, clk_ms = 0, clk_try = 0;   // UTC-tijd op millis() clk_ms
+bool     clk_tried = false;
+uint32_t peer_ok_ms = 0, peer_try = 0; bool peer_nt = true;
 // v3.8b: effectstrook
 FxCfg   fx = { 0, 0, 2, 0, 255, 255, 255, 6, 100, 4, "Effectstrook" };
 uint8_t fx_ovr = 0;           // nachtlampje: handmatig omgeschakeld (beweging "altijd aan" staat in px_ovr[FXI])
@@ -802,6 +822,131 @@ void savePxOvr() {   // enkel de "altijd aan" van bewegingspixels is persistent
   o[30] = 0;
   preferences.putString("px_ovr", o);
 }
+// ── v3.24: KLOK, ZON EN DAG/NACHT VAN EEN ACCESS (overgenomen uit ACCESS v0.3.11) ──
+uint32_t parseHttpDate(const char* d) {   // "Sun, 06 Dec 2026 19:15:00 GMT" → UTC-epoch (0 = fout)
+  static const char* M = "JanFebMarAprMayJunJulAugSepOctNovDec";
+  int dd, yy, hh, mi, ss; char mon[4];
+  if (sscanf(d, "%*3s, %d %3s %d %d:%d:%d", &dd, mon, &yy, &hh, &mi, &ss) != 6) return 0;
+  const char* f = strstr(M, mon); if (!f || yy < 2024) return 0;
+  int mo = (f - M) / 3 + 1;
+  int y = yy - (mo <= 2), era = y / 400, yoe = y - era * 400;
+  int doy = (153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5 + dd - 1;
+  int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  long days = (long)era * 146097 + doe - 719468;
+  return (uint32_t)(days * 86400L + hh * 3600L + mi * 60L + ss);
+}
+bool clockOk() { return clk_epoch && millis() - clk_ms < 48UL * 3600000UL; }
+uint32_t nowUtc() { return clk_epoch + (millis() - clk_ms) / 1000; }
+void syncClock() {
+  clk_try = millis(); clk_tried = true;
+  if (ap_mode_active || WiFi.status() != WL_CONNECTED) return;
+  HTTPClient http;
+  const char* keys[] = { "Date" };
+  http.setConnectTimeout(3000); http.setTimeout(3000);
+  if (!http.begin("http://www.google.com/generate_204")) return;
+  http.collectHeaders(keys, 1);
+  int c = http.GET();
+  uint32_t e = c > 0 ? parseHttpDate(http.header("Date").c_str()) : 0;
+  http.end();
+  if (e) { clk_epoch = e; clk_ms = millis(); Serial.printf("[Klok] %lu (UTC)\n", (unsigned long)e); }
+  else Serial.printf("[Klok] mislukt (HTTP %d)\n", c);
+}
+// Zonsopgang/-ondergang (NOAA, zenit 90,833°) in minuten na middernacht UTC; false = geen
+bool sunTimes(uint32_t epoch, int& rise, int& set) {
+  const float LAT = 50.78f, LON = 3.84f, R = 0.0174533f;
+  long d1970 = epoch / 86400UL;
+  long z = d1970 + 719468, era = z / 146097, doe = z - era * 146097;
+  long yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+  long doy0 = doe - (365 * yoe + yoe / 4 - yoe / 100);
+  long mp = (5 * doy0 + 2) / 153, mo = mp < 10 ? mp + 3 : mp - 9;
+  long y = yoe + era * 400 + (mo <= 2);
+  bool leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+  long doy = mo >= 3 ? doy0 + 60 + (leap ? 1 : 0) : doy0 - 305;
+  float g = 2.0f * PI / (leap ? 366 : 365) * (doy - 1);
+  float eqt = 229.18f * (0.000075f + 0.001868f * cosf(g) - 0.032077f * sinf(g) - 0.014615f * cosf(2 * g) - 0.040849f * sinf(2 * g));
+  float decl = 0.006918f - 0.399912f * cosf(g) + 0.070257f * sinf(g) - 0.006758f * cosf(2 * g) + 0.000907f * sinf(2 * g)
+             - 0.002697f * cosf(3 * g) + 0.00148f * sinf(3 * g);
+  float c = cosf(90.833f * R) / (cosf(LAT * R) * cosf(decl)) - tanf(LAT * R) * tanf(decl);
+  if (c < -1 || c > 1) return false;
+  float ha = acosf(c) / R;
+  rise = (int)lroundf(720 - 4 * (LON + ha) - eqt);
+  set  = (int)lroundf(720 - 4 * (LON - ha) - eqt);
+  return true;
+}
+bool sunNight() {
+  int r, st; uint32_t e = nowUtc();
+  if (!sunTimes(e, r, st)) return true;
+  int m = (e % 86400UL) / 60;
+  return m >= st + sun_marge || m < r - sun_marge;
+}
+int beOffsetMin(uint32_t e) {   // Belgische tijd (CET/CEST: laatste zondag maart/oktober 01:00 UTC)
+  long d = e / 86400L, z = d + 719468, era = z / 146097, doe = z - era * 146097;
+  long yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365, y = yoe + era * 400;
+  long doy0 = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy0 + 2) / 153, mo = mp < 10 ? mp + 3 : mp - 9;
+  if (mo <= 2) y++;
+  auto lastSun = [](long yr, int m) -> uint32_t {
+    long yy = yr - (m <= 2), er = yy / 400, ye = yy - er * 400;
+    int dom = (m == 3 || m == 10) ? 31 : 30;
+    long dy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + dom - 1;
+    long de = ye * 365 + ye / 4 - ye / 100 + dy, days = er * 146097 + de - 719468;
+    long wd = (days + 4) % 7;
+    return (uint32_t)((days - wd) * 86400L + 3600L);
+  };
+  return (e >= lastSun(y, 3) && e < lastSun(y, 10)) ? 120 : 60;
+}
+void pollPeer() {
+  if (!dn_peer[0] || !strcmp(dn_peer, static_ip_str) || ap_mode_active || WiFi.status() != WL_CONNECTED) return;
+  if (peer_try && millis() - peer_try < 60000UL) return;
+  peer_try = millis();
+  HTTPClient http;
+  char url[40]; snprintf(url, sizeof(url), "http://%s/json", dn_peer);
+  http.setConnectTimeout(1500); http.setTimeout(1500);
+  if (!http.begin(url)) return;
+  if (http.GET() == 200) {
+    String b = http.getString();
+    const char* lb = strstr(b.c_str(), "\"lb\":");
+    const char* nt = strstr(b.c_str(), "\"nt\":");
+    if (lb && nt && atoi(lb + 5) == 0) { peer_nt = atoi(nt + 5) != 0; peer_ok_ms = millis(); }
+  }
+  http.end();
+}
+bool peerOk() { return peer_ok_ms && millis() - peer_ok_ms < 180000UL; }
+void handleDayNightSources() {   // vanuit loop(); niets bij bron LDR
+  if (dn_src == 0 || ap_mode_active) return;
+  if (dn_src == 2) pollPeer();
+  uint32_t wait = clockOk() ? 6UL * 3600000UL : 300000UL;
+  if (!clk_tried || millis() - clk_try >= wait) syncClock();
+}
+// nacht voor het nachtlampje
+bool lampNight() {
+  if (dn_src == 0) return is_dark;
+  if (dn_src == 2 && peerOk()) return peer_nt;
+  if (clockOk()) return sunNight();
+  return true;
+}
+// actieve bron in woorden (UTF-8, zonder HTML-entiteiten: ook voor de landingspagina)
+void dnBronText(char* b, size_t n) {
+  if (dn_src == 0) { snprintf(b, n, "LDR (kamer)"); return; }
+  if (dn_src == 2 && peerOk()) { snprintf(b, n, "ACCESS %s", dn_peer); return; }
+  if (clockOk()) {
+    uint32_t e = nowUtc(); int off = beOffsetMin(e), r, st;
+    const char* via = (dn_src == 2) ? " – ACCESS niet bereikbaar" : "";
+    if (sunTimes(e, r, st)) snprintf(b, n, "zonklok (op %02d:%02d · onder %02d:%02d)%s",
+                                     ((r + off) / 60) % 24, (r + off) % 60, ((st + off) / 60) % 24, (st + off) % 60, via);
+    else snprintf(b, n, "zonklok%s", via);
+    return;
+  }
+  snprintf(b, n, "vast: nacht (nog geen klok)");
+}
+
+// v3.24: bron dag/nacht uit NVS; een ander IP begint opnieuw te vragen
+void loadDayNight() {
+  dn_src    = constrain((int)preferences.getUChar("dn_src", 0), 0, 2);
+  sun_marge = constrain(preferences.getInt("sun_marge", 0), -120, 120);
+  String ip = preferences.getString("dn_peer", "");
+  if (strcmp(ip.c_str(), dn_peer)) { strlcpy(dn_peer, ip.c_str(), sizeof(dn_peer)); peer_ok_ms = 0; peer_try = 0; }
+}
+
 // v3.23: instellingen die geen herstart vragen opnieuw uit NVS lezen en meteen toepassen (enkel vanuit loop())
 void applyLiveSettings() {
   heating_setpoint_default = preferences.getInt(NVS_HEATING_SETPOINT, 20);
@@ -816,6 +961,7 @@ void applyLiveSettings() {
   home_mode_default        = preferences.getInt(NVS_HOME_MODE, 0);
   ldr_dark_threshold       = preferences.getInt(NVS_LDR_DARK, 50);
   LDR_DARK_THRESHOLD       = ldr_dark_threshold;
+  loadDayNight();   // v3.24
   { String tmp = preferences.getString(NVS_ADC_NAME, ""); strlcpy(adc_name, tmp.c_str(), sizeof(adc_name)); }
   adc_factor               = constrain(preferences.getFloat(NVS_ADC_FACTOR, 1.0f), 0.01f, 100.0f);
   serial_verbose           = preferences.getBool(NVS_SERIAL_VERBOSE, true);
@@ -1960,6 +2106,7 @@ void setup() {
   vent_percent     = vent_request_default;
   home_mode        = home_mode_default;
   LDR_DARK_THRESHOLD = ldr_dark_threshold;      // Const vervangen door variabele
+  loadDayNight();   // v3.24
 
 
 
@@ -2215,7 +2362,10 @@ void setup() {
         else if (!inFx(i) && px_col_en[i]) p->printf("\"#%02x%02x%02x\"", px_col[i][0], px_col[i][1], px_col[i][2]);
         else p->print(F("\"\""));
       }
-      p->print(F("],adc:\""));        // v3.5.2: bijnaam Generic ADC ("" = niet in gebruik)
+      { char bt[96]; dnBronText(bt, sizeof(bt));   // v3.24: bron dag/nacht in de voet
+        p->print(F("],dn:\""));
+        p->print(lampNight() ? "nacht" : "dag"); p->print(F(" · ")); printEsc(p, bt);
+        p->print(F("\",adc:\"")); }   // v3.5.2: bijnaam Generic ADC ("" = niet in gebruik)
       if (adc_enabled) printEsc(p, adc_name[0] ? adc_name : "Generic ADC");
       p->print(F("\"};</script>"));
       p->print(FPSTR(LANDING_SCRIPT));
@@ -3152,6 +3302,19 @@ server.on("/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
     " <span style=\"font-size:12px;color:#666;\">donker = LDR onder deze waarde (100 = licht, 0 = donker)</span></td></tr>"
     "<tr><td class=\"lbl\">Aantal gewone pixels<span style=\"font-size:11px;color:#c60;\"> (herstart nodig)</span></td><td class=\"inp\"><input type=\"number\" name=\"pixels\" min=\"1\" max=\"20\" value=\"%d\"> <span style=\"font-size:12px;color:#666;\">(1&ndash;20, Powerpixels inbegrepen; de effectstrook staat onderaan)</span></td></tr>",
     ldr_dark_threshold, pixels_num);
+  {  // v3.24: bron dag/nacht voor het nachtlampje
+    char bt[96]; dnBronText(bt, sizeof(bt));
+    p->printf("<tr><td class=\"lbl\">Nachtlampje: dag/nacht</td><td class=\"inp\">"
+      "<select name=\"dn_src\" style=\"width:auto;padding:4px;\">"
+      "<option value=\"0\"%s>LDR (kamer)</option><option value=\"1\"%s>zonklok</option><option value=\"2\"%s>ACCESS</option></select> "
+      "IP ACCESS: <input type=\"text\" name=\"dn_peer\" maxlength=\"15\" placeholder=\"192.168.0.x\" style=\"width:120px;\" value=\"%s\"> "
+      "marge: <input type=\"number\" name=\"sun_marge\" min=\"-120\" max=\"120\" style=\"width:64px;\" value=\"%d\"> min"
+      "<br><span style=\"font-size:12px;color:#666;\">Nu: <b>%s</b> volgens %s. LDR = licht in de kamer (zoals vroeger); "
+      "zonklok = berekende zonsondergang tot zonsopgang (Zarlardinge), marge verschuift beide; ACCESS = luxsensor van die ACCESS, "
+      "anders zonklok. Enkel het nachtlampje volgt deze bron; bewegingspixels blijven op het LDR-donker.</span></td></tr>",
+      dn_src == 0 ? " selected" : "", dn_src == 1 ? " selected" : "", dn_src == 2 ? " selected" : "",
+      dn_peer, sun_marge, lampNight() ? "nacht" : "dag", bt);
+  }
   p->printf("<tr><td class=\"lbl\">Standaard RGB</td><td class=\"inp\">"
     "R:<input type=\"number\" name=\"neo_r\" min=\"0\" max=\"255\" value=\"%d\" style=\"width:70px;\">"
     "G:<input type=\"number\" name=\"neo_g\" min=\"0\" max=\"255\" value=\"%d\" style=\"width:70px;\">"
@@ -3179,7 +3342,7 @@ server.on("/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
       "<input type=\"number\" name=\"px_watt_30\" min=\"0\" max=\"500\" step=\"0.1\" value=\"%.1f\" style=\"width:64px;\"> W</div>",
       fx.len, px_watt[30] / 10.0f);
   p->print(F("<span style=\"font-size:12px;color:#666;\">Beweging: aan bij beweging in het donker (niet in bed-modus), tik = altijd aan. "
-    "Nachtlampje: aan zolang het donker is, uit in bed-modus, tik = handmatig tot de volgende dag/nacht-overgang. "
+    "Nachtlampje: aan 's nachts (bron hierboven), uit in bed-modus, tik = handmatig tot de volgende dag/nacht-overgang. "
     "Zonder eigen kleur volgt de pixel de kamerkleur. MOV2-pixels werken enkel als MOV2 aan staat. "
     "W = vermogen van de lamp bij vol aan (meten op de zekering; 0 = niet meetellen).</span></td></tr>"));
 
@@ -3395,6 +3558,13 @@ server.on("/save_settings", HTTP_ANY, [](AsyncWebServerRequest *request) {   // 
   if (request->hasArg("sp_min")) preferences.putInt(NVS_SP_MIN, constrain(request->arg("sp_min").toInt(), 2, 25));       // v3.8
   preferences.putInt(NVS_HOME_MODE,        request->hasArg("home_mode")       ? request->arg("home_mode").toInt()      : 0);
   preferences.putInt(NVS_LDR_DARK,        request->hasArg("ldr_dark")        ? request->arg("ldr_dark").toInt()       : 50);
+  if (request->hasArg("dn_src")) {   // v3.24
+    preferences.putUChar("dn_src", constrain((int)request->arg("dn_src").toInt(), 0, 2));
+    String ip = request->hasArg("dn_peer") ? request->arg("dn_peer") : String("");
+    ip.trim(); if (ip.length() > 15) ip = ip.substring(0, 15);
+    preferences.putString("dn_peer", ip.c_str());
+    preferences.putInt("sun_marge", request->hasArg("sun_marge") ? constrain((int)request->arg("sun_marge").toInt(), -120, 120) : 0);
+  }
 
   // Checkboxes
   preferences.putBool(NVS_CO2_ENABLED,    request->hasArg("co2"));
@@ -3815,15 +3985,17 @@ void loop() {
 
 
 
+  handleDayNightSources();   // v3.24: klok en ACCESS (enkel bij bron zonklok/ACCESS)
   // NeoPixel aansturing — gesaneerd & deterministisch
   crumbL(CL_PIXLOGIC);
 
   {  // v3.8a: per pixel volgens de modus
     bool dark = is_dark;   // v3.9: LDR elke 2 s met hysterese (was: waarde van de laatste minuutmeting)
-    if (last_dark_state != (int)dark) {             // overgang dag/nacht → handmatige omschakeling nachtlampjes vervalt
+    bool lnight = lampNight();   // v3.24: nacht voor het nachtlampje (bron dag/nacht)
+    if (last_dark_state != (int)lnight) {           // overgang dag/nacht → handmatige omschakeling nachtlampjes vervalt
       if (last_dark_state != -1) for (int i = 0; i < pixels_num; i++) if (pxEff(i) == PXM_NIGHT) px_ovr[i] = 0;
       if (last_dark_state != -1 && fxEff() == PXM_NIGHT) fx_ovr = 0;   // v3.8b
-      last_dark_state = dark;
+      last_dark_state = lnight;
     }
     int m1 = 0, m2 = 0;
     if (hasFx()) {   // v3.8b/v3.10: effectstrook als één lamp (index FXI)
@@ -3834,7 +4006,7 @@ void loop() {
         if (bed == 1) on = false; else if (px_ovr[FXI]) on = true; else on = dark && (millis() < off);
         if (on) { if (m == PXM_MOV1) m1 = 1; else m2 = 1; }
       } else if (m == PXM_NIGHT) {
-        on = fx_ovr ? fx_ovr_on : (dark && bed != 1);
+        on = fx_ovr ? fx_ovr_on : (lnight && bed != 1);   // v3.24
       } else {
         on = pixel_on[FXI];
       }
@@ -3852,7 +4024,7 @@ void loop() {
         else                 on = dark && (millis() < off);   // automatisch: beweging in het donker
         if (on) { if (m == PXM_MOV1) m1 = 1; else m2 = 1; }
       } else if (m == PXM_NIGHT) {
-        on = px_ovr[i] ? px_ovr_on[i] : (dark && bed != 1);
+        on = px_ovr[i] ? px_ovr_on[i] : (lnight && bed != 1);   // v3.24
       } else {
         on = pixel_on[i];
       }

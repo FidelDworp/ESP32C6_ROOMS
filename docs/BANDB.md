@@ -21,7 +21,7 @@ Regels voor Powerpixels: [ROOM_STANDAARD §1.3](ROOM_STANDAARD.md#13-pixel-line-
 | 0 | TRIO, 3 kanalen parallel | **Mansardelampjes** (was "Leeslampjes"; hernoemd wegens dubbele naam in Apple Home) (nog te kiezen; elders 300 mA-drivers met 2 LED's in serie) | ≤ 2 A | 2 A | — | manueel |
 | 1 | TRIO | Badkamer: glasdallen 3 A + WC 1 A | 4 A | 5 A | ✅ S3 badkamer | manueel |
 | 2 | TRIO | Tafelspot (lamp nog te kiezen) | ≤ 2 A | 2 A | ✅ S2 ingangsdeur | manueel |
-| 3 | TRIO, **R+G** bedlampjes, **B** matstrip (zie hieronder) | Bedlampjes (bolletjes 0,1 A) + **ledstrip vloermat ingang** (±0,4 m, ±0,5 A vol) | ±0,6 A | 2 A | — | nachtlampje (brandt als het donker is, uit in bed-modus) |
+| 3 | TRIO, **R+G** bedlampjes, **B** matstrip (zie hieronder) | Bedlampjes (bolletjes 0,1 A) + **ledstrip vloermat ingang** (±0,4 m, ±0,5 A vol) | ±0,6 A | 2 A | — | nachtlampje (brandt 's nachts volgens de bron dag/nacht, v3.24: zonklok; uit in bed-modus) |
 | 4 | TRIO | **Spanlampen** (5 × 4,5 W GU5,3) | ±1,9 A | 4 A | ✅ S1 ingangsdeur | beweging MOV1 |
 | strook | 11 gewone pixels | **Podium pixels** (rond het podium) | — | — | — | zie `/settings` (config 17/12) |
 
