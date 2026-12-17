@@ -1,4 +1,4 @@
-// ESP32-C6 ROOM v3.22 — 12 dec 2026 — zonder Matter
+// ESP32-C6 ROOM v3.23 — 17 dec 2026 — zonder Matter
 // Zarlar thuisautomatisering — Room controller, één sketch voor alle kamers (verschillen = /settings, NVS)
 // Filip Delannoy — Zarlardinge (BE) — repo FidelDworp/ESP32C6_ROOMS
 //
@@ -6,6 +6,13 @@
 //   schetsmap (Custom: nvs 20 KB, otadata 8 KB, app0/app1 6 MB, spiffs ~4 MB). Seriële monitor en eerste flash via de
 //   USB-C-poort "UART" (115200 baud); de poort "USB" (IO12/IO13) wordt niet gebruikt. Daarna alles via OTA (/update).
 //
+// v3.23 (17dec26): OPSLAAN ZONDER HERSTART WAAR HET KAN (FiDel 17/12). /save_settings vergelijkt eerst: verandert
+//                 kamernaam, Wi-Fi, vast IP, aantal pixels, SCD41/MOV2/thermostaat/ADC aan-uit of een SCD41-instelling,
+//                 dan bewaren en herstarten zoals voorheen (de melding noemt wat). Anders bewaren en meteen toepassen in
+//                 loop() (applyLiveSettings): pixelmodi, eigen kleuren, W, namen, standaardkleur, LDR-drempel, verwarming,
+//                 dauwpunt, CO2-grenzen, ADC-naam/factor, serieel, DS18B20-namen en kamersensor. kWh-teller wordt niet
+//                 herladen (loadPixelModes laadt hem niet meer; setup doet kwhLoad apart). Velden met herstart: label
+//                 "(herstart nodig)". Eigen kleur per pixel: vakjes R/G/B (0-255) naast de kleurkiezer. Geen nieuwe sleutels.
 // v3.22 (12dec26): DS18B20 op adres, met rol (zoals VAKANTIEHUIZEN v1.23). Naam en rol horen bij het ROM-adres:
 //                 Rescan houdt bekende sensoren op hun nummer, nieuwe komen achteraan, ontbrekende blijven staan
 //                 ("geen antwoord", knop "vergeten", niet voor de kamersensor). Rollen: kamer (precies één, stuurt de
@@ -157,7 +164,7 @@ void releaseUsbPins() {
   usb_serial_jtag_ll_phy_enable_pad(false);
 }
 
-#define ROOM_VERSION "v3.22"  // v3.2: enige plaats met het versienummer
+#define ROOM_VERSION "v3.23"  // v3.2: enige plaats met het versienummer
 // v3.21: herkenningstekst — zit in elke ROOM-firmware; /update weigert een bestand zonder (andere sketch)
 const char ROOM_FW_ID[] = "ZARLAR-ROOM-FW-ID";
 static bool   ota_id_found = false;
@@ -545,6 +552,7 @@ void startMdns() {
 }
 bool rescan_ds_requested = false;  // v2.4 FIX 5: vlag voor async-safe rescan vanuit loop()
 volatile int ds_forget_req = -1;   // v3.22: /ds_forget → loop() (de loop leest de DS-tabellen)
+volatile bool settings_apply_req = false;   // v3.23: /save_settings zonder herstart → applyLiveSettings() in loop()
 
 
 
@@ -794,6 +802,35 @@ void savePxOvr() {   // enkel de "altijd aan" van bewegingspixels is persistent
   o[30] = 0;
   preferences.putString("px_ovr", o);
 }
+// v3.23: instellingen die geen herstart vragen opnieuw uit NVS lezen en meteen toepassen (enkel vanuit loop())
+void applyLiveSettings() {
+  heating_setpoint_default = preferences.getInt(NVS_HEATING_SETPOINT, 20);
+  vent_request_default     = preferences.getInt(NVS_VENT_REQUEST, 25);
+  co2_vent_lo              = constrain(preferences.getInt(NVS_CO2_LO, 600), 400, 2000);
+  co2_vent_hi              = constrain(preferences.getInt(NVS_CO2_HI, 1200), 500, 5000);
+  if (co2_vent_hi < co2_vent_lo + 100) co2_vent_hi = co2_vent_lo + 100;
+  dew_safety_margin        = constrain(preferences.getFloat(NVS_DEW_MARGIN, 2.0), -10.0f, 10.0f);
+  dew_prot_en              = preferences.getBool(NVS_DEW_EN, true);
+  heat_hyst                = constrain(preferences.getFloat(NVS_HYST, 1.0f), 0.2f, 5.0f);
+  sp_min                   = constrain(preferences.getInt(NVS_SP_MIN, 10), 2, 25);
+  home_mode_default        = preferences.getInt(NVS_HOME_MODE, 0);
+  ldr_dark_threshold       = preferences.getInt(NVS_LDR_DARK, 50);
+  LDR_DARK_THRESHOLD       = ldr_dark_threshold;
+  { String tmp = preferences.getString(NVS_ADC_NAME, ""); strlcpy(adc_name, tmp.c_str(), sizeof(adc_name)); }
+  adc_factor               = constrain(preferences.getFloat(NVS_ADC_FACTOR, 1.0f), 0.01f, 100.0f);
+  serial_verbose           = preferences.getBool(NVS_SERIAL_VERBOSE, true);
+  serial_interval          = constrain(preferences.getInt(NVS_SERIAL_INTERVAL, 15), 5, 30);
+  neo_r = preferences.getUChar(NVS_NEO_R, 255);
+  neo_g = preferences.getUChar(NVS_NEO_G, 255);
+  neo_b = preferences.getUChar(NVS_NEO_B, 255);
+  loadPixelModes();   // modi, "altijd aan", eigen kleuren, W (niet de kWh-teller); loop() zet de pixels zacht om
+  if (ds_count > 0) {
+    ds_primary = constrain(preferences.getInt(NVS_DS_PRIMARY, 0), 0, ds_count - 1);
+    temp_ds = temp_ds_arr[ds_primary];
+  }
+  Serial.println("[SETTINGS] toegepast zonder herstart");
+}
+
 void loadPixelModes() {
   String m = preferences.getString("px_modes", "");
   String o = preferences.getString("px_ovr", "");
@@ -811,7 +848,7 @@ void loadPixelModes() {
   }
   memset(px_watt, 0, sizeof(px_watt));   // v3.18
   if (preferences.getBytesLength("px_watt") == sizeof(px_watt)) preferences.getBytes("px_watt", px_watt, sizeof(px_watt));
-  kwhLoad();   // v3.20
+  // v3.23: kwhLoad() niet meer hier (setup roept hem apart; live toepassen mag de teller niet terugzetten)
   uint8_t buf[120];
   if (preferences.getBytesLength("px_cols") == sizeof(buf) && preferences.getBytes("px_cols", buf, sizeof(buf)) == sizeof(buf)) {
     for (int i = 0; i < 30; i++) {
@@ -1905,6 +1942,7 @@ void setup() {
 
   // v3.8a: pixelmodi, "altijd aan" en eigen kleuren
   loadPixelModes();
+  kwhLoad();   // v3.20 (v3.23: uit loadPixelModes gehaald)
   loadFx();   // v3.8b: effectstrook
 
 
@@ -3075,16 +3113,16 @@ server.on("/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
     p->print(F("<tr><td colspan=\"2\" style=\"background:#336699;color:#fff;font-weight:bold;padding:6px 8px;\">Instellingen</td></tr>"));
   }
 
-  p->print(F("<tr><td class=\"lbl\">Room naam</td><td class=\"inp\"><input type=\"text\" name=\"room_id\" value=\""));
+  p->print(F("<tr><td class=\"lbl\">Room naam<span style=\"font-size:11px;color:#c60;\"> (herstart nodig)</span></td><td class=\"inp\"><input type=\"text\" name=\"room_id\" value=\""));
   p->print(room_id);
   p->print(F("\" required></td></tr>"
-    "<tr><td class=\"lbl\">WiFi SSID</td><td class=\"inp\"><input type=\"text\" name=\"wifi_ssid\" value=\""));
+    "<tr><td class=\"lbl\">WiFi SSID<span style=\"font-size:11px;color:#c60;\"> (herstart nodig)</span></td><td class=\"inp\"><input type=\"text\" name=\"wifi_ssid\" value=\""));
   p->print(wifi_ssid);
   p->print(F("\" required></td></tr>"
-    "<tr><td class=\"lbl\">WiFi wachtwoord</td><td class=\"inp\"><input type=\"password\" name=\"wifi_pass\" value=\""));
+    "<tr><td class=\"lbl\">WiFi wachtwoord<span style=\"font-size:11px;color:#c60;\"> (herstart nodig)</span></td><td class=\"inp\"><input type=\"password\" name=\"wifi_pass\" value=\""));
   p->print(wifi_pass);
   p->print(F("\"></td></tr>"
-    "<tr><td class=\"lbl\">Static IP</td><td class=\"inp\"><input type=\"text\" name=\"static_ip\" value=\""));
+    "<tr><td class=\"lbl\">Static IP<span style=\"font-size:11px;color:#c60;\"> (herstart nodig)</span></td><td class=\"inp\"><input type=\"text\" name=\"static_ip\" value=\""));
   p->print(static_ip_str);
   p->printf("\" placeholder=\"leeg = DHCP\"></td></tr>"
     "<tr><td class=\"lbl\">Heating setpoint</td><td class=\"inp\"><input type=\"number\" name=\"heat_sp\" min=\"2\" max=\"30\" value=\"%d\"></td></tr>"
@@ -3112,7 +3150,7 @@ server.on("/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
     home_mode_default == 1 ? "selected" : "");
   p->printf("<tr><td class=\"lbl\">LDR dark threshold</td><td class=\"inp\"><input type=\"number\" name=\"ldr_dark\" min=\"0\" max=\"100\" value=\"%d\">"
     " <span style=\"font-size:12px;color:#666;\">donker = LDR onder deze waarde (100 = licht, 0 = donker)</span></td></tr>"
-    "<tr><td class=\"lbl\">Aantal gewone pixels</td><td class=\"inp\"><input type=\"number\" name=\"pixels\" min=\"1\" max=\"20\" value=\"%d\"> <span style=\"font-size:12px;color:#666;\">(1&ndash;20, Powerpixels inbegrepen; de effectstrook staat onderaan)</span></td></tr>",
+    "<tr><td class=\"lbl\">Aantal gewone pixels<span style=\"font-size:11px;color:#c60;\"> (herstart nodig)</span></td><td class=\"inp\"><input type=\"number\" name=\"pixels\" min=\"1\" max=\"20\" value=\"%d\"> <span style=\"font-size:12px;color:#666;\">(1&ndash;20, Powerpixels inbegrepen; de effectstrook staat onderaan)</span></td></tr>",
     ldr_dark_threshold, pixels_num);
   p->printf("<tr><td class=\"lbl\">Standaard RGB</td><td class=\"inp\">"
     "R:<input type=\"number\" name=\"neo_r\" min=\"0\" max=\"255\" value=\"%d\" style=\"width:70px;\">"
@@ -3129,7 +3167,10 @@ server.on("/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
     for (uint8_t m = 0; m <= 3; m++)
       p->printf("<option value=\"%u\"%s>%s</option>", m, px_mode[i] == m ? " selected" : "", pxModeName(m));
     p->printf("</select> <label><input type=\"checkbox\" name=\"px_col_en_%d\"%s> eigen kleur</label> "
-      "<input type=\"color\" name=\"px_col_%d\" value=\"#%02x%02x%02x\" style=\"width:44px;padding:0;vertical-align:middle;\"> "
+      "<input type=\"color\" name=\"px_col_%d\" value=\"#%02x%02x%02x\" style=\"width:44px;padding:0;vertical-align:middle;\" oninput=\"pcS(this)\"> "
+      "<span class=\"pcv\">R<input type=\"number\" min=\"0\" max=\"255\" style=\"width:54px;\" oninput=\"pcN(this)\">"
+      "G<input type=\"number\" min=\"0\" max=\"255\" style=\"width:54px;\" oninput=\"pcN(this)\">"
+      "B<input type=\"number\" min=\"0\" max=\"255\" style=\"width:54px;\" oninput=\"pcN(this)\"></span> "
       "<input type=\"number\" name=\"px_watt_%d\" min=\"0\" max=\"500\" step=\"0.1\" value=\"%.1f\" style=\"width:64px;\"> W</div>",   // v3.18
       i, px_col_en[i] ? " checked" : "", i, px_col[i][0], px_col[i][1], px_col[i][2], i, px_watt[i] / 10.0f);
   }
@@ -3143,7 +3184,7 @@ server.on("/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
     "W = vermogen van de lamp bij vol aan (meten op de zekering; 0 = niet meetellen).</span></td></tr>"));
 
 
-  p->printf("<tr><td class=\"lbl\">Optionele sensoren</td><td class=\"inp\">"
+  p->printf("<tr><td class=\"lbl\">Optionele sensoren<span style=\"font-size:11px;color:#c60;\"> (herstart nodig)</span></td><td class=\"inp\">"
     "<label><input type=\"checkbox\" name=\"co2\"%s> SCD41 (CO&#8322;)</label> "
     "<label><input type=\"checkbox\" name=\"mov2\"%s> MOV2</label> "
     "<label><input type=\"checkbox\" name=\"tstat\"%s> Thermostaat</label>"
@@ -3153,7 +3194,7 @@ server.on("/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
     tstat_enabled ? " checked" : "");
   // v3.5.2: Generic ADC op GP3 (IO2)
   p->printf("<tr><td class=\"lbl\">Generic ADC (GP3/IO2)</td><td class=\"inp\">"
-    "<label><input type=\"checkbox\" name=\"adc_en\"%s> in gebruik</label><br>"
+    "<label><input type=\"checkbox\" name=\"adc_en\"%s> in gebruik</label><span style=\"font-size:11px;color:#c60;\"> (herstart nodig)</span><br>"
     "Bijnaam: <input type=\"text\" name=\"adc_name\" maxlength=\"20\" style=\"width:160px;\" value=\"",
     adc_enabled ? " checked" : "");
   printEsc(p, adc_name);
@@ -3161,7 +3202,7 @@ server.on("/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
     "<br><span style=\"font-size:12px;color:#666;\">Spanning op de pin 0&hellip;&plusmn;3,1 V. Hogere spanning enkel via een spanningsdeler; "
     "factor = (R1+R2)/R2, bv. 10k/10k &rarr; 2,00. Uit = leeg in /json (ar) en de Sheet.</span></td></tr>", adc_factor);
   // v3.4: SCD41-instellingen + kalibratie in buitenlucht
-  p->printf("<tr><td class=\"lbl\">SCD41</td><td class=\"inp\">"
+  p->printf("<tr><td class=\"lbl\">SCD41<span style=\"font-size:11px;color:#c60;\"> (herstart nodig)</span></td><td class=\"inp\">"
     "<label><input type=\"checkbox\" name=\"scd_asc\"%s> Automatische kalibratie (ASC)</label>"
     "<span style=\"font-size:12px;color:#666;\"> &mdash; aan in kamers die gelucht worden, uit in afgesloten ruimtes</span><br>"
     "Temperatuuroffset: <input type=\"number\" name=\"scd_toff\" step=\"0.1\" min=\"0\" max=\"20\" value=\"%.1f\" style=\"width:70px;\"> &deg;C"
@@ -3213,7 +3254,8 @@ server.on("/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
     "<div style=\"margin:8px 0;\"><a href=\"/rescan_ds\" onclick=\"return confirm('Herscan nu? Niet-opgeslagen wijzigingen hierboven gaan verloren.');\" "
     "style=\"background:#369;color:#fff;padding:6px 14px;border-radius:5px;text-decoration:none;font-size:13px;\">Herscan DS18B20-bus</a></div>"
     "<div style=\"text-align:center;margin-top:16px;\">"
-    "<button type=\"submit\" class=\"btn\">Opslaan &amp; Reboot</button>"
+    "<div style=\"font-size:12px;color:#666;margin-bottom:8px;\">Opslaan past de wijzigingen meteen toe, zonder herstart; enkel velden met <span style=\"color:#c60;\">(herstart nodig)</span> herstarten de controller.</div>"
+    "<button type=\"submit\" class=\"btn\">Opslaan</button>"
     "<button type=\"button\" class=\"btn btn-red\" onclick=\"if(confirm('Alles wissen?')) location.href='/factory_reset';\">Factory Reset</button>"
     "</div>"
     "</form>"
@@ -3224,6 +3266,10 @@ server.on("/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
     "if(!this.room_id.value.trim()||!this.wifi_ssid.value.trim()){alert('Room naam en SSID verplicht!');e.preventDefault();return false;}"
     "if(+this.co2_hi.value<+this.co2_lo.value+100){alert('CO2 voor 100% moet minstens 100 ppm hoger zijn dan CO2 voor 0%.');e.preventDefault();return false;}"
     "return true;};"
+    // v3.23: R/G/B-vakjes lopen mee met de kleurkiezer (enkel de kiezer wordt verstuurd)
+    "function pcS(c){var n=c.nextElementSibling.querySelectorAll('input'),v=c.value;for(var k=0;k<3;k++)n[k].value=parseInt(v.substr(1+2*k,2),16);}"
+    "function pcN(i){var s=i.parentNode,n=s.querySelectorAll('input'),h='#';for(var k=0;k<3;k++){var x=Math.max(0,Math.min(255,+n[k].value||0));h+=(x<16?'0':'')+x.toString(16);}s.previousElementSibling.value=h;}"
+    "document.querySelectorAll('input[type=color][name^=px_col_]').forEach(pcS);"
     "</script>"
     ""));
   // v3.8b: effectstrook
@@ -3311,6 +3357,21 @@ server.on("/set_fx", HTTP_GET, [](AsyncWebServerRequest *request) {
 // === SAVE SETTINGS ===
 server.on("/save_settings", HTTP_ANY, [](AsyncWebServerRequest *request) {   // v3.8b.1: ook POST
     crumbW(CW_SAVE);  // v3.3
+  // v3.23: vraagt deze wijziging een herstart? (vergelijken vóór het bewaren)
+  char why[96] = "";
+  auto need = [&](const char* w) { if (strlen(why) + strlen(w) + 3 < sizeof(why)) { if (why[0]) strcat(why, ", "); strcat(why, w); } };
+  if (request->hasArg("room_id")   && strcmp(request->arg("room_id").c_str(), room_id))         need("kamernaam");
+  if (request->hasArg("wifi_ssid") && strcmp(request->arg("wifi_ssid").c_str(), wifi_ssid))     need("WiFi-naam");
+  if (request->hasArg("wifi_pass") && strcmp(request->arg("wifi_pass").c_str(), wifi_pass))     need("WiFi-wachtwoord");
+  if (strcmp(request->hasArg("static_ip") ? request->arg("static_ip").c_str() : "", static_ip_str)) need("vast IP");
+  if (request->hasArg("pixels") && constrain((int)request->arg("pixels").toInt(), 1, MAX_PIXELS) != pixels_num) need("aantal pixels");
+  if (request->hasArg("co2") != co2_enabled)     need("SCD41 aan/uit");
+  if (request->hasArg("mov2") != mov2_enabled)   need("MOV2 aan/uit");
+  if (request->hasArg("tstat") != tstat_enabled) need("thermostaat aan/uit");
+  if (request->hasArg("adc_en") != adc_enabled)  need("Generic ADC aan/uit");
+  if (request->hasArg("scd_asc") != scd_asc)     need("SCD41-kalibratie");
+  if (fabsf((request->hasArg("scd_toff") ? constrain(request->arg("scd_toff").toFloat(), 0.0f, 20.0f) : 4.0f) - scd_toff) > 0.05f) need("SCD41-offset");
+  if (request->hasArg("scd_ref") && constrain((int)request->arg("scd_ref").toInt(), 380, 500) != scd_ref) need("SCD41 buitenlucht");
   // v2.10: geen String= toewijzing aan globals meer — char[] direct
 
   // Basisinstellingen
@@ -3430,10 +3491,19 @@ server.on("/save_settings", HTTP_ANY, [](AsyncWebServerRequest *request) {   // 
     preferences.putInt(NVS_DS_PRIMARY, prim);
   }
 
-  request->send(200, "text/html",
-    "<h2 style='text-align:center;padding:50px;color:#336699;'>Instellingen opgeslagen!<br>Rebooting...</h2>");
-  restart_cause = CW_SAVE;         // v3.5.2
-  restart_at = millis() + 1500UL;  // v3.5.1: herstart vanuit loop()
+  if (why[0]) {   // v3.23: herstart enkel als het moet
+    char msg[256];
+    snprintf(msg, sizeof(msg), "<meta charset='utf-8'><h2 style='text-align:center;padding:50px;color:#336699;'>Instellingen opgeslagen.<br>"
+      "Herstart nodig voor: %s.<br>De controller herstart nu...</h2>", why);
+    request->send(200, "text/html; charset=utf-8", msg);
+    restart_cause = CW_SAVE;         // v3.5.2
+    restart_at = millis() + 1500UL;  // v3.5.1: herstart vanuit loop()
+  } else {
+    settings_apply_req = true;       // v3.23: loop() past toe, zonder herstart
+    request->send(200, "text/html; charset=utf-8",
+      "<meta charset='utf-8'><h2 style='text-align:center;padding:50px;color:#080;'>Toegepast &mdash; zonder herstart.</h2>"
+      "<script>setTimeout(()=>location.href='/settings',1200);</script>");
+  }
 });  // einde save_settings
 
 
@@ -3851,6 +3921,7 @@ void loop() {
     readDS18B20temps();
     Serial.printf("[RESCAN] DS18B20: %d sensor(s) geregistreerd\n", ds_count);
   }
+  if (settings_apply_req) { settings_apply_req = false; applyLiveSettings(); }   // v3.23
   if (ds_forget_req >= 0) {   // v3.22
     int n = ds_forget_req; ds_forget_req = -1;
     dsForget(n);   // zelfde taak als dsReadResults(): geen botsing (de conversie zelf is een broadcast)

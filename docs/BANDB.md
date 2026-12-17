@@ -45,7 +45,14 @@ Regels voor Powerpixels: [ROOM_STANDAARD §1.3](ROOM_STANDAARD.md#13-pixel-line-
 2. **Onder de mat:** polariteit meten met de bedlampjes aan (rood–groen = +12 V; rood = vaste +12 V, groen = geschakelde min). Strip + aan rood, − aan groen, **solderen met krimpkous** (vocht onder de mat), kabel trekontlasten.
 3. **`/settings`:** pixel 3 **eigen kleur**, start R 255, G 255, B 60; B bijregelen tot de mat goed is. Nachtlampje en bed-modus werken voor beide zoals voorheen; dimmen in Apple Home dimt beide in dezelfde verhouding.
 
-**Resultaat 17/12:** aangesloten, werkt. Pixel 3 = nachtlampje, eigen kleur R 255, G 255, **B 3** (1,2 %): de strip is nog **veel te fel**. Volgende test: B 1 (0,4 %, het minimum van 8 bit) en B 0 (moet uit zijn; anders zit de strip op een ander kanaal). Is B 1 nog te fel: extra serieweerstand in de matkabel om het maximum te verlagen, daarna fijnregelen met B.
+**Resultaat 17/12:** aangesloten, werkt. Pixel 3 = nachtlampje, eigen kleur R 255, G 255, B 3: **nog veel te fel**. B 0 = uit (juist kanaal), maar **B 1 en 2 zijn ook al uit**: de Powerpixel schakelt zulke korte pulsen niet. Dimmen met B alleen lukt dus niet: er moet een **serieweerstand** in de matkabel die het maximum verlaagt, daarna regel je met B (≥ 3) bij.
+
+**Serieweerstand bepalen (op de labovoeding, geen schatting):**
+1. Strip met de matkabel op de labovoeding, stroombegrenzing op ±0,2 A.
+2. Spanning zoeken waarbij de strip **zo fel is als je hem op zijn felst wil** (eerder vond je ±7 V). Spanning **U** en stroom **I** aflezen.
+3. **R = (12 − U) / I**; vermogen **P = (12 − U) × I**. Kies de naastliggende **lagere** standaardwaarde (dan blijft er wat marge om met B te dimmen) en minstens **2 × P** als vermogen. Voorbeelden: 7 V bij 20 mA → 250 Ω → **220 Ω**, 0,1 W → ¼ à ½ W; 7 V bij 50 mA → 100 Ω → **100 Ω**, 0,25 W → ½ à 1 W.
+4. **Plaats:** in de **groene draad op uitgang B** van Powerpixel 3, in de kast boven de deur (droog en bereikbaar; die draad is enkel van de strip). Niet in de gemeenschappelijke +12V. Pootjes in krimpkous, in een lusterklem of Wago.
+5. Waarom dit klopt: met de weerstand in serie staat de strip bij vol aan op hetzelfde werkpunt (U, I) als op de labovoeding, ongeacht hoe de strip inwendig opgebouwd is. Daarna in `/settings` B = 255 (vol) en lager voor 's avonds; de onderste stappen (1–2) blijven uit.
 
 | Foto 1: kabel onder de mat, niet aangesloten | Foto 2: matstrip op de labovoeding | Foto 3: bedlampjes boven het bed |
 |---|---|---|

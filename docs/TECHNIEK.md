@@ -12,7 +12,7 @@ Gemeenschappelijk voor alle rooms. Wat er in een room zit (pinnen, opties): [ROO
 
 **Van op afstand** (Mac via mobiele data + Tailscale; **niet** via de wifi in Nieuwpoort, die gebruikt ook 192.168.0.x):
 ```
-curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP32C6_ROOMS/main/bin/ESP32_C6_ROOM_v3.22.ino.bin
+curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP32C6_ROOMS/main/bin/ESP32_C6_ROOM_v3.23.ino.bin
 ls -l ~/Downloads/room.bin
 curl -H "Expect:" --max-time 300 -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 ```
@@ -30,7 +30,7 @@ curl -H "Expect:" --max-time 300 -F "update=@$HOME/Downloads/room.bin" http://19
 |---|---|---|
 | `/` | iedereen | **Landingspagina:** temperatuur met het echte doel en schuifbalk, 🔥 = verwarming vraagt warmte, een tegel per lamp (beweging: tik = automatisch ↔ altijd aan; nachtlampje: tik = handmatig), kleur, 🛏️ bed-modus, 🏠 thuis/weg |
 | `/advanced` | FiDel | Van boven naar onder: **Verwarming en ventilatie** (bediening, regeling) · **Verlichting** (schakelaar per lamp; onder de strookrij de live strookinstellingen) · **Metingen** (één tabel Temp/Vocht/CO₂/Status: Regeling, DHT22, SCD41, elke DS18B20, dauwpunt) · **Licht en beweging** (LDR, MOV1/MOV2 met triggers/min, GP3) · **Controller** |
-| `/settings` | FiDel | Instellingen (POST), effectstrook, **Configuratie bewaren**, **Diagnose** (versie, herstarts met laatste stap, geheugen, WiFi, mDNS, SCD41, DHT22, OTA, NVS) |
+| `/settings` | FiDel | Instellingen (POST; **Opslaan** past meteen toe, herstart enkel voor velden met "(herstart nodig)", v3.23), effectstrook, **Configuratie bewaren**, **Diagnose** (versie, herstarts met laatste stap, geheugen, WiFi, mDNS, SCD41, DHT22, OTA, NVS) |
 | `/update` · `/ver` | FiDel · OTA-pagina | OTA · `versie\|uptime_s` |
 | `/watt` | `/advanced` | Per lamp `W;kWh`, dan totaal W en kWh: `6.0;0.12,,1.2;0.03\|7.2\|0.15` (leeg = geen W ingevuld), elke 3 s ververst |
 | `/kwh_reset?t=` | `/advanced` (knop "Op 0") | kWh-teller op 0; `t` = lokale tijd van de browser (s sinds 1970) |
@@ -59,6 +59,7 @@ curl -H "Expect:" --max-time 300 -F "update=@$HOME/Downloads/room.bin" http://19
 
 - **IO12/IO13 = USB D−/D+** van de C6: compileren met CDC uit + `releaseUsbPins()`; I2C (SCD41) op IO13/IO11.
 - **DHT22** alleen met de eigen uitlezing (`dhtRead22`), nooit de Adafruit-bibliotheek (interrupt-watchdog).
+- **Opslaan zonder herstart (v3.23):** `/save_settings` vergelijkt eerst met de huidige waarden. Herstart enkel bij kamernaam, Wi-Fi, vast IP, aantal pixels, SCD41/MOV2/thermostaat/ADC aan-uit of een SCD41-instelling (de melding noemt welke). Anders bewaren en `applyLiveSettings()` in `loop()`: verwarming, dauwpunt, CO2-grenzen, LDR-drempel, standaardkleur, pixelmodi/-kleuren/-W/-namen, ADC-naam/factor, serieel, DS18B20-namen en kamersensor. De kWh-teller wordt daarbij niet herladen.
 - **Geplande herstarts** (OTA, /reboot, instellingen) via `restart_at` in `loop()`, met `restart_cause`. Nooit `delay()` of `ESP.restart()` in een webserver-callback.
 - **Lange formulieren via POST** (`/save_settings` aanvaardt GET en POST); een GET-adresregel met veel pixels werd te lang.
 - **/advanced-JavaScript** zoekt rijen op labeltekst, behalve pixelrijen (`data-px`, `data-c`, `data-m`) en de tabel Metingen (`id` `m_…`, DS18B20 via `data-k` = /json-sleutel). Een nieuw label mag geen bestaand zoekwoord bevatten (bv. "Dauwpunt", "CO", "Pixel").
