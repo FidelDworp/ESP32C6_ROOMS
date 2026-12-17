@@ -21,7 +21,7 @@ Regels voor Powerpixels: [ROOM_STANDAARD §1.3](ROOM_STANDAARD.md#13-pixel-line-
 | 0 | TRIO, 3 kanalen parallel | **Leeslampjes** (nog te kiezen; elders 300 mA-drivers met 2 LED's in serie) | ≤ 2 A | 2 A | — | manueel |
 | 1 | TRIO | Badkamer: glasdallen 3 A + WC 1 A | 4 A | 5 A | ✅ S3 badkamer | manueel |
 | 2 | TRIO | Tafelspot (lamp nog te kiezen) | ≤ 2 A | 2 A | ✅ S2 ingangsdeur | manueel |
-| 3 | TRIO | Bedlampjes (bolletjes 0,1 A) + **ledstrip vloermat ingang** (±1 m, 0,5 A) | ±0,6 A | 2 A | — | nachtlampje (brandt als het donker is, uit in bed-modus) |
+| 3 | TRIO, **R+G** bedlampjes, **B** matstrip (zie hieronder) | Bedlampjes (bolletjes 0,1 A) + **ledstrip vloermat ingang** (±0,4 m, ±0,5 A vol) | ±0,6 A | 2 A | — | nachtlampje (brandt als het donker is, uit in bed-modus) |
 | 4 | TRIO | **Spanlampen** (5 × 4,5 W GU5,3) | ±1,9 A | 4 A | ✅ S1 ingangsdeur | beweging MOV1 |
 | strook | 12 gewone pixels | **Treden**: 3 naar de badkamer, 9 aan de voet van het bed | — | — | — | één voor één ademen |
 
@@ -34,6 +34,22 @@ Regels voor Powerpixels: [ROOM_STANDAARD §1.3](ROOM_STANDAARD.md#13-pixel-line-
 - Bewust **niet** gedaan: de R/G/B-kanalen van één Powerpixel over drie kringen verdelen (zou 2 printjes besparen, maar maakt de sketch complexer).
 - **Nog te beslissen** (met Mireille, Maarten en Céline): de ongebruikte lijnen **Douche rechts**, **Douche links** en **Leeslampje mansarde** (kleinste bed op de halve verdieping). Elk zou een eigen Powerpixel krijgen.
 
+
+
+### Bedlampjes en matstrip (Powerpixel 3)
+
+**Toestand 17/12:** de bedlampjes branden (Powerpixel 3 en de zekering in orde). De matstrip aan de toegangsdeur brandde niet: onder de mat staken de rode en groene draad los uit de kabel, gestript maar niet aangesloten (foto 1). Op de labovoeding brandt de strip goed, maar op 12 V te fel (foto 2).
+
+**Oplossing (gekozen 17/12, nog uit te voeren):** de strip krijgt een eigen kanaal en wordt met de pixelkleur gedimd, i.p.v. een serieweerstand (die wordt warm onder de mat, hangt af van de gemeten stroom en ligt vast).
+1. **Kast boven de deur:** op Powerpixel 3 het witte brugje naar kanaal **B** verwijderen; **min van de matkabel (groen) op uitgang B**. Bedlampjes blijven op R en G (doorverbonden), rood blijft op de vaste +12 V.
+2. **Onder de mat:** polariteit meten met de bedlampjes aan (rood–groen = +12 V; rood = vaste +12 V, groen = geschakelde min). Strip + aan rood, − aan groen, **solderen met krimpkous** (vocht onder de mat), kabel trekontlasten.
+3. **`/settings`:** pixel 3 **eigen kleur**, start R 255, G 255, B 60; B bijregelen tot de mat goed is. Nachtlampje en bed-modus werken voor beide zoals voorheen; dimmen in Apple Home dimt beide in dezelfde verhouding.
+
+**Resultaat:** _nog in te vullen (gekozen B-waarde)._
+
+| Foto 1: kabel onder de mat, niet aangesloten | Foto 2: matstrip op de labovoeding | Foto 3: bedlampjes boven het bed |
+|---|---|---|
+| ![Matkabel](fotos/bandb_matkabel_2026-12-17.jpg) | ![Matstrip op labovoeding](fotos/bandb_matstrip_labo_2026-12-17.jpg) | ![Bedlampjes](fotos/bandb_bedlampjes_2026-12-17.jpg) |
 
 ### Spanlampen (Paulmann CorDuo Mac II, 94434)
 
