@@ -47,7 +47,7 @@ Photon-pinnen nagekeken in de productiesketches; ESP32-IO volgens de shield-mapp
 
 | Room | RoomSense-kant | Option-kant | Nieuw |
 |---|---|---|---|
-| **R1 B&B** | ✅ al op 3V3 | TSTAT: blijft. MOV2 (HC-SR501, trap): blijft op 5 V, signaal meten. CM1106: **verwijderd**. | SCD41 bij de controller. 5 Powerpixels (TRIO) + strook van 12, zie [BANDB](BANDB.md). |
+| **R1 B&B** | ✅ al op 3V3 | TSTAT: blijft. MOV2 (HC-SR501, trap): blijft op 5 V, signaal meten. CM1106: **verwijderd**. | SCD41 bij de controller. 5 Powerpixels (TRIO) + strook van 11 ("Podium pixels"), zie [BANDB](BANDB.md). |
 | **R2 BADK** | ombouwen naar 3V3 | TSTAT: blijft. | SCD41 bij de controller. |
 | **R3 INKOM** | ombouwen naar 3V3; **stofsensor (Sharp) loskoppelen** | TSTAT: blijft. MOV2 (toilet + vestiaire, 2 PIR's): blijft op 5 V, signaal meten. **Alert-LDR loskoppelen.** | — |
 | **R4 KEUK** | ombouwen naar 3V3 | niets (TSTAT via HVAC); Option-kabel niet nodig | — (CO2 verhuist naar ZITPL) |

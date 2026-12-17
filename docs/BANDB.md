@@ -12,21 +12,21 @@ Regels voor Powerpixels: [ROOM_STANDAARD §1.3](ROOM_STANDAARD.md#13-pixel-line-
 | MOV2 (Option pin 5) | HC-SR501 aan de trap, blijft op 5 V; **signaal meten** (max. 3,3 V) |
 | Thermostaatcontact (Option pin 2) | blijft |
 | SCD41 | bij de controller op I2C (IO13/IO11), 10–20 cm van controller en pixels, niet erboven. De CM1106 is verwijderd |
-| Pixel-line (IO4) | ESP32 → Powerpixel 0 → 1 → 2 → 3 → 4 → 12 pixels |
+| Pixel-line (IO4) | ESP32 → Powerpixel 0 → 1 → 2 → 3 → 4 → 11 pixels (effectstrook) |
 
 ## 2. Lichtkringen
 
 | Pixel | Powerpixel | Lichtkring (12 V) | Stroom | Zekering | Schakelaar (override) | Modus |
 |---|---|---|---|---|---|---|
-| 0 | TRIO, 3 kanalen parallel | **Leeslampjes** (nog te kiezen; elders 300 mA-drivers met 2 LED's in serie) | ≤ 2 A | 2 A | — | manueel |
+| 0 | TRIO, 3 kanalen parallel | **Mansardelampjes** (was "Leeslampjes"; hernoemd wegens dubbele naam in Apple Home) (nog te kiezen; elders 300 mA-drivers met 2 LED's in serie) | ≤ 2 A | 2 A | — | manueel |
 | 1 | TRIO | Badkamer: glasdallen 3 A + WC 1 A | 4 A | 5 A | ✅ S3 badkamer | manueel |
 | 2 | TRIO | Tafelspot (lamp nog te kiezen) | ≤ 2 A | 2 A | ✅ S2 ingangsdeur | manueel |
 | 3 | TRIO, **R+G** bedlampjes, **B** matstrip (zie hieronder) | Bedlampjes (bolletjes 0,1 A) + **ledstrip vloermat ingang** (±0,4 m, ±0,5 A vol) | ±0,6 A | 2 A | — | nachtlampje (brandt als het donker is, uit in bed-modus) |
 | 4 | TRIO | **Spanlampen** (5 × 4,5 W GU5,3) | ±1,9 A | 4 A | ✅ S1 ingangsdeur | beweging MOV1 |
-| strook | 12 gewone pixels | **Treden**: 3 naar de badkamer, 9 aan de voet van het bed | — | — | — | één voor één ademen |
+| strook | 11 gewone pixels | **Podium pixels** (rond het podium) | — | — | — | zie `/settings` (config 17/12) |
 
 - Nummering zoals op de plaat (29/11): pixel 0 = eerste Powerpixel na de B&B-ESP32, de strook hangt aan de uitgang van pixel 4. Het schema van 5/12 nummert zo.
-- In `/settings`: **5 gewone pixels** (eigen kleur wit) + effectstrook van **12** pixels "Treden". De modus is per pixel vrij te kiezen.
+- In `/settings`: **5 gewone pixels** (eigen kleur wit) + effectstrook van **11** pixels "Podium pixels" (config 17/12 in `bin/` is de waarheid). De modus is per pixel vrij te kiezen.
 - **Vervangen 5/12:** Powerpixel 1 (Badkamer) gaf de data door, maar hield alle drie de kanalen aan, ook de indicatieledjes; vermoedelijk soldeerschade aan een halfgeleider. Na vervanging werkt alles. Zelfde symptoom later: eerst de schakelaar loskoppelen, dan de Powerpixel vervangen.
 - **Spanlampen:** Paulmann CorDuo Mac II, zie hieronder.
 - **Fix-draadjes** van de vijf Powerpixels naar **+12V**, via een eigen zekering van 2 A in het 12V-blok.
@@ -115,7 +115,7 @@ Buitenlicht N2, E1, E2 via **drie 24V-drivers van 300 mA** (één per LED-paar).
 
 **Schema (5/12).** De volledige bedrading van de kast boven de ingangsdeur, op één blad:
 - **Bovenaan (alu-plaat, 820 × 430 mm):** de voedingen +5V, +12V en +24V met hun GND, het 12V-zekeringblok (één zekering per lichtkring), het kleine zekeringblok voor 24V (buitenleds) en 5V (controllers), de GND-blokken en links de klemmen naar de lichtkringen (12V sloten, leeslampjes, badkamer, tafelspot, bedlamp & mat, spanlampen).
-- **Onderaan (Trespa-plaat, 960 × 100 mm):** links de drie 24V-drivers van 300 mA voor de buitenleds N2, E1 en E2; de PIR-printjes en het shield van ACCESS3; dan de vijf Powerpixels (4 Spanlampen → 0 Leeslampjes) met de drie schakelaars van Maarten, en rechts de B&B-controller met Roomsense, thermostaat en CO2. De groene stippellijn is de pixel-line, die na pixel 4 doorloopt naar de 12 pixels rond het podium.
+- **Onderaan (Trespa-plaat, 960 × 100 mm):** links de drie 24V-drivers van 300 mA voor de buitenleds N2, E1 en E2; de PIR-printjes en het shield van ACCESS3; dan de vijf Powerpixels (4 Spanlampen → 0 Leeslampjes) met de drie schakelaars van Maarten, en rechts de B&B-controller met Roomsense, thermostaat en CO2. De groene stippellijn is de pixel-line, die na pixel 4 doorloopt naar de 12 pixels rond het podium (11 pixels).
 - **Rechtsboven:** de pinnen van ACCESS3 (Roomsense en Option, met meetwaarden) en een kaartje van de buitenverlichting en PIR's rond het huis (ACCESS1–3).
 - **Linksboven:** het montage- en opstartplan (zoals §5).
 
@@ -123,10 +123,10 @@ Buitenlicht N2, E1, E2 via **drie 24V-drivers van 300 mA** (één per LED-paar).
 
 Voor afdrukken of inzoomen: [de PDF](schema/ACCESS3-BB_bedrading_2026-12-05.pdf).
 
-> **Let op:** de tekst van het opstartplan linksboven op het schema is ouder dan de tekening. Daar staat "17 pixels" en "0 Spanlamp. … 4 Leeslampjes". Geldig is: **5 gewone pixels + effectstrook van 12**, met **0 Leeslampjes, 1 Badkamer, 2 Tafelspot, 3 Bedlampjes, 4 Spanlampen**, zoals de tekening zelf, de labels in de kast en §2.
+> **Let op:** de tekst van het opstartplan linksboven op het schema is ouder dan de tekening. Daar staat "17 pixels" en "0 Spanlamp. … 4 Leeslampjes". Geldig is: **5 gewone pixels + effectstrook van 11 ("Podium pixels")**, met **0 Leeslampjes, 1 Badkamer, 2 Tafelspot, 3 Bedlampjes, 4 Spanlampen**, zoals de tekening zelf, de labels in de kast en §2.
 
 
-**Powerpixels (29/11).** Van rechts naar links: B&B-controller, dan pixel 0 Leeslampjes, 1 Badkamer, 2 Tafelspot, 3 Bedlampjes, 4 Spanlampen. De drie kanalen van elke Powerpixel zijn doorverbonden (wit). De schakelaars van Maarten hangen aan de witte klemmetjes: S3 op pixel 1 (badkamer), S2 op pixel 2 (tafelspot), S1 op pixel 4 (spanlampen). De rode draadjes zijn de fix-draadjes naar +12V (Wago "12"). Links aan pixel 4 komt de strook "Treden".
+**Powerpixels (29/11).** Van rechts naar links: B&B-controller, dan pixel 0 Leeslampjes, 1 Badkamer, 2 Tafelspot, 3 Bedlampjes, 4 Spanlampen. De drie kanalen van elke Powerpixel zijn doorverbonden (wit). De schakelaars van Maarten hangen aan de witte klemmetjes: S3 op pixel 1 (badkamer), S2 op pixel 2 (tafelspot), S1 op pixel 4 (spanlampen). De rode draadjes zijn de fix-draadjes naar +12V (Wago "12"). Links aan pixel 4 komt de effectstrook ("Podium pixels", 11).
 
 ![Powerpixels B&B](fotos/bandb_powerpixels_2026-11-29.jpg)
 

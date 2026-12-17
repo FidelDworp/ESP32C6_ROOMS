@@ -28,7 +28,7 @@ Zoals ze nu in `/settings` staan. De volledige lijst staat in de configbestanden
 | SCD41: ASC · offset · buitenlucht | aan · 4 °C · 420 ppm | idem, na kalibratie |
 | LDR donker-drempel | 50 | nog te bepalen |
 | Gewone pixels | 5: Pir 1 verlichting (MOV1), Pir 2 verlichting (MOV2), Muurspots zuid (MOV1), Staande lampen 1 (MOV2), Staande lampen 2 (nachtlampje) | 5 Powerpixels: 0 Leeslampjes, 1 Badkamer, 2 Tafelspot (manueel), 3 Bedlampjes + vloermat (nachtlampje), 4 Spanlampen (MOV1); eigen kleur wit |
-| Effectstrook | 3 pixels (test) | 12 pixels "Treden", één voor één ademen |
+| Effectstrook | 3 pixels (test) | 11 pixels "Podium pixels" |
 | Vermogen per lamp (W bij vol aan) | 20 · 30 · 18 · 20 · 20, strook 60 (schattingen) | nog te meten per zekering |
 | DS18B20 (rol) | 1 (kamer) | 1 (kamer) |
 
