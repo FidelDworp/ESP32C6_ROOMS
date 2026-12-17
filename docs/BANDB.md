@@ -51,7 +51,7 @@ Regels voor Powerpixels: [ROOM_STANDAARD §1.3](ROOM_STANDAARD.md#13-pixel-line-
 1. Strip met de matkabel op de labovoeding, stroombegrenzing op ±0,2 A.
 2. Spanning zoeken waarbij de strip **zo fel is als je hem op zijn felst wil** (eerder vond je ±7 V). Spanning **U** en stroom **I** aflezen.
 3. **R = (12 − U) / I**; vermogen **P = (12 − U) × I**. Kies de naastliggende **lagere** standaardwaarde (dan blijft er wat marge om met B te dimmen) en minstens **2 × P** als vermogen. Voorbeelden: 7 V bij 20 mA → 250 Ω → **220 Ω**, 0,1 W → ¼ à ½ W; 7 V bij 50 mA → 100 Ω → **100 Ω**, 0,25 W → ½ à 1 W.
-4. **Plaats:** in de **groene draad op uitgang B** van Powerpixel 3, in de kast boven de deur (droog en bereikbaar; die draad is enkel van de strip). Niet in de gemeenschappelijke +12V. Pootjes in krimpkous, in een lusterklem of Wago.
+4. **Plaats:** ergens in de **eigen kring van de strip**: in zijn eigen +12V-draad of in de geschakelde min (van uitgang B van Powerpixel 3 naar de strip). In serie loopt overal dezelfde stroom, dus beide werken even goed. Liefst in de kast boven de deur (droog en bereikbaar). Niet in de gemeenschappelijke +12V van de bedlampjes. Pootjes in krimpkous, in een lusterklem of Wago.
 5. Waarom dit klopt: met de weerstand in serie staat de strip bij vol aan op hetzelfde werkpunt (U, I) als op de labovoeding, ongeacht hoe de strip inwendig opgebouwd is. Daarna in `/settings` B = 255 (vol) en lager voor 's avonds; de onderste stappen (1–2) blijven uit.
 
 | Foto 1: kabel onder de mat, niet aangesloten | Foto 2: matstrip op de labovoeding | Foto 3: bedlampjes boven het bed |
