@@ -40,12 +40,12 @@ Regels voor Powerpixels: [ROOM_STANDAARD §1.3](ROOM_STANDAARD.md#13-pixel-line-
 
 **Toestand 17/12:** de bedlampjes branden (Powerpixel 3 en de zekering in orde). De matstrip aan de toegangsdeur brandde niet: onder de mat staken de rode en groene draad los uit de kabel, gestript maar niet aangesloten (foto 1). Op de labovoeding brandt de strip goed, maar op 12 V te fel (foto 2).
 
-**Oplossing (gekozen 17/12, nog uit te voeren):** de strip krijgt een eigen kanaal en wordt met de pixelkleur gedimd, i.p.v. een serieweerstand (die wordt warm onder de mat, hangt af van de gemeten stroom en ligt vast).
+**Oplossing (gekozen en uitgevoerd 17/12):** de strip krijgt een eigen kanaal en wordt met de pixelkleur gedimd, i.p.v. een serieweerstand (die wordt warm onder de mat, hangt af van de gemeten stroom en ligt vast).
 1. **Kast boven de deur:** op Powerpixel 3 het witte brugje naar kanaal **B** verwijderen; **min van de matkabel (groen) op uitgang B**. Bedlampjes blijven op R en G (doorverbonden), rood blijft op de vaste +12 V.
 2. **Onder de mat:** polariteit meten met de bedlampjes aan (rood–groen = +12 V; rood = vaste +12 V, groen = geschakelde min). Strip + aan rood, − aan groen, **solderen met krimpkous** (vocht onder de mat), kabel trekontlasten.
 3. **`/settings`:** pixel 3 **eigen kleur**, start R 255, G 255, B 60; B bijregelen tot de mat goed is. Nachtlampje en bed-modus werken voor beide zoals voorheen; dimmen in Apple Home dimt beide in dezelfde verhouding.
 
-**Resultaat:** _nog in te vullen (gekozen B-waarde)._
+**Resultaat 17/12:** aangesloten, werkt. Pixel 3 = nachtlampje, eigen kleur R 255, G 255, **B 3** (1,2 %): de strip is nog **veel te fel**. Volgende test: B 1 (0,4 %, het minimum van 8 bit) en B 0 (moet uit zijn; anders zit de strip op een ander kanaal). Is B 1 nog te fel: extra serieweerstand in de matkabel om het maximum te verlagen, daarna fijnregelen met B.
 
 | Foto 1: kabel onder de mat, niet aangesloten | Foto 2: matstrip op de labovoeding | Foto 3: bedlampjes boven het bed |
 |---|---|---|

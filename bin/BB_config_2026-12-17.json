@@ -1,7 +1,7 @@
 {
   "room": "B&B",
   "version": "ROOM v3.22",
-  "date": "2026-12-14",
+  "date": "2026-12-17",
   "mac": "58:8C:81:32:28:8C",
   "ip": "192.168.0.75",
   "nvs": {
@@ -56,10 +56,10 @@
     "pixel_nick_27": { "label": "Pixel 27: naam", "value": "Testroom Pixel 27" },
     "pixel_nick_28": { "label": "Pixel 28: naam", "value": "Testroom Pixel 28" },
     "pixel_nick_29": { "label": "Pixel 29: naam", "value": "Testroom Pixel 29" },
-    "px_modes": { "label": "Pixelmodi (per pixel 0 manueel, 1 MOV1, 2 MOV2, 3 nachtlampje)", "value": "000010000000000000000000000000" },
-    "px_cols": { "label": "Pixelkleuren (per pixel: aan + R G B, hex)", "value": "00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF" },
-    "px_watt": { "label": "Vermogen per lamp bij vol aan (0,1 W per pixel, laatste = strook, hex)", "value": "64002C0132001400900100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003200" },
-    "kwh_px": { "label": "Teller: verbruik per lamp (Wh als float, hex) - niet teruggezet", "value": "7E88333F38A9C73F9A69273E73FAB53D2899AB3F000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003E721640" },
+    "px_modes": { "label": "Pixelmodi (per pixel 0 manueel, 1 MOV1, 2 MOV2, 3 nachtlampje)", "value": "000300000000000000000000000000" },
+    "px_cols": { "label": "Pixelkleuren (per pixel: aan + R G B, hex)", "value": "00FFFFFF00FFFFFF00FFFFFF01FFFF0300FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF00FFFFFF" },
+    "px_watt": { "label": "Vermogen per lamp bij vol aan (0,1 W per pixel, laatste = strook, hex)", "value": "64002C0132001400900100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001400" },
+    "kwh_px": { "label": "Teller: verbruik per lamp (Wh als float, hex) - niet teruggezet", "value": "B9359442CC6453437D674141E6A6A541D843C24200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000631C6841" },
     "co2_en": { "label": "SCD41 (CO2) aanwezig (1 = ja)", "value": 0 },
     "mov2_en": { "label": "MOV2 aanwezig (1 = ja)", "value": 0 },
     "tstat_en": { "label": "Hardware-thermostaat aanwezig (1 = ja)", "value": 1 },
@@ -75,7 +75,7 @@
     "ds_addr_0": { "label": "DS18B20 0: adres (0 = sensor 1)", "value": "28FF6773331704F1" },
     "ds_nick_0": { "label": "DS18B20 0: naam", "value": "Testroom DS 1" },
     "ds_primary": { "label": "Kamersensor (DS18B20), nummer (0 = sensor 1)", "value": 0 },
-    "fx": { "label": "Effectstrook: instellingen (hex)", "value": "0800030401BED4000664024566666563747374726F6F6B000000000000000000" },
+    "fx": { "label": "Effectstrook: instellingen (hex)", "value": "0B00000401BED400061E01506F6469756D0074726F6F6B000000000000000000" },
     "curr_setpoint": { "label": "Bediening: gekozen temperatuur (graden C)", "value": 26 },
     "home_mode_state": { "label": "Bediening: thuis (1) / uit (0)", "value": 0 },
     "pixel_mode_0": { "label": "Bediening: pixel MOV1 AUTO/MANUEEL", "value": 0 },
@@ -83,9 +83,9 @@
     "pixel_on_0": { "label": "Bediening: pixel 0 aan", "value": 0 },
     "pixel_on_1": { "label": "Bediening: pixel 1 aan", "value": 0 },
     "pixel_on_2": { "label": "Bediening: pixel 2 aan", "value": 0 },
-    "pixel_on_3": { "label": "Bediening: pixel 3 aan", "value": 0 },
+    "pixel_on_3": { "label": "Bediening: pixel 3 aan", "value": 1 },
     "pixel_on_4": { "label": "Bediening: pixel 4 aan", "value": 0 },
-    "pixel_on_5": { "label": "Bediening: pixel 5 aan", "value": 0 },
+    "pixel_on_5": { "label": "Bediening: pixel 5 aan", "value": 1 },
     "pixel_on_6": { "label": "Bediening: pixel 6 aan", "value": 0 },
     "pixel_on_7": { "label": "Bediening: pixel 7 aan", "value": 0 },
     "pixel_on_8": { "label": "Bediening: pixel 8 aan", "value": 0 },
@@ -112,6 +112,6 @@
     "pixel_on_29": { "label": "Bediening: pixel 29 aan", "value": 0 },
     "px_ovr": { "label": "Bediening: pixels tijdelijk overschreven", "value": "000000000000000000000000000000" },
     "bed_state": { "label": "Bediening: bed-modus aan", "value": 0 },
-    "fade_duration": { "label": "Bediening: dim-snelheid (s)", "value": 3 }
+    "fade_duration": { "label": "Bediening: dim-snelheid (s)", "value": 5 }
   }
 }
