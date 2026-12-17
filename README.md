@@ -10,7 +10,7 @@ De room-controllers van de Zarlar-thuisautomatisering in Zarlardinge. Elke room 
 | **B&B** | `192.168.0.75` | kast klaar 5/12, aansluiten en opstarten volgens [BANDB](docs/BANDB.md) |
 | Badkamer · Inkom · Keuken · Wasplaats · Zitplaats | `.76` · `.77` · `.78` · `.79` · `.81` | nog op de Photon; overstap volgens [aansluitingen](docs/aansluitingen.md) |
 
-**Firmware:** `bin/ESP32_C6_ROOM_v3.23.ino.bin` (OTA via `http://<ip>/update`), v3.22 als terugval (ook via OTA), `…_v3.23_VOLLEDIG.bin` voor een nieuw bord via de browser (**nooit** via OTA; vanaf v3.15 weigert `/update` het).
+**Firmware:** `bin/ESP32_C6_ROOM_v3.25.ino.bin` (OTA via `http://<ip>/update`), v3.24 als terugval (ook via OTA), `…_v3.25_VOLLEDIG.bin` voor een nieuw bord via de browser (**nooit** via OTA; vanaf v3.15 weigert `/update` het).
 
 ## Instellingen per room
 

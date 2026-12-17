@@ -12,7 +12,7 @@ Gemeenschappelijk voor alle rooms. Wat er in een room zit (pinnen, opties): [ROO
 
 **Van op afstand** (Mac via mobiele data + Tailscale; **niet** via de wifi in Nieuwpoort, die gebruikt ook 192.168.0.x):
 ```
-curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP32C6_ROOMS/main/bin/ESP32_C6_ROOM_v3.23.ino.bin
+curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP32C6_ROOMS/main/bin/ESP32_C6_ROOM_v3.25.ino.bin
 ls -l ~/Downloads/room.bin
 curl -H "Expect:" --max-time 300 -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 ```
@@ -59,6 +59,8 @@ curl -H "Expect:" --max-time 300 -F "update=@$HOME/Downloads/room.bin" http://19
 
 - **IO12/IO13 = USB D−/D+** van de C6: compileren met CDC uit + `releaseUsbPins()`; I2C (SCD41) op IO13/IO11.
 - **DHT22** alleen met de eigen uitlezing (`dhtRead22`), nooit de Adafruit-bibliotheek (interrupt-watchdog).
+- **Bron dag/nacht voor het nachtlampje (v3.24):** `/settings` → "Nachtlampje: dag/nacht" (NVS `dn_src`, `dn_peer`, `sun_marge`): **LDR (kamer)** = vroeger, standaard; **zonklok** = berekende zonsondergang tot -opgang voor Zarlardinge (NOAA), marge in minuten; **ACCESS** = `nt` van die ACCESS als die een werkende luxsensor heeft (`lb` = 0), anders zonklok. Klok uit de Date-header van `http://www.google.com/generate_204` (bij de start en elke 6 u, geldig 48 u; **geen SNTP**). Zonder klok: nacht. Enkel het **nachtlampje** volgt de bron; bewegingspixels blijven op het LDR-donker. `/json` `o` blijft LDR-donker. Bron en zontijden op `/settings` en in de voet van de landingspagina. Zelfde code als ACCESS v0.3.11.
+- **Pixelnamen in NVS (v3.25):** enkel voor de gewone pixels; bij de opstart worden `pixel_nick_N`/`pixel_user_on_N` vanaf het aantal pixels en `pixel_on_N` boven de strook gewist (`pixel_on_<FXI>` = aan/uit van de strook blijft).
 - **Opslaan zonder herstart (v3.23):** `/save_settings` vergelijkt eerst met de huidige waarden. Herstart enkel bij kamernaam, Wi-Fi, vast IP, aantal pixels, SCD41/MOV2/thermostaat/ADC aan-uit of een SCD41-instelling (de melding noemt welke). Anders bewaren en `applyLiveSettings()` in `loop()`: verwarming, dauwpunt, CO2-grenzen, LDR-drempel, standaardkleur, pixelmodi/-kleuren/-W/-namen, ADC-naam/factor, serieel, DS18B20-namen en kamersensor. De kWh-teller wordt daarbij niet herladen.
 - **Geplande herstarts** (OTA, /reboot, instellingen) via `restart_at` in `loop()`, met `restart_cause`. Nooit `delay()` of `ESP.restart()` in een webserver-callback.
 - **Lange formulieren via POST** (`/save_settings` aanvaardt GET en POST); een GET-adresregel met veel pixels werd te lang.

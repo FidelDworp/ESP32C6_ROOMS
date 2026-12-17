@@ -6,6 +6,8 @@ Samengevat. Elke versie in detail: de git-geschiedenis van de repo. Versienummer
 
 | Versie | Datum | Wat |
 |---|---|---|
+| **v3.25** | 17/12/2026 | **Oude pixel-restjes in NVS opgeruimd** bij de opstart: `pixel_nick_N` en `pixel_user_on_N` vanaf het aantal pixels, `pixel_on_N` boven de strook (`pixel_on_<FXI>` blijft); namen enkel voor de gewone pixels |
+| **v3.24** | 17/12/2026 | **Bron dag/nacht voor het nachtlampje** zoals ACCESS: LDR (kamer, standaard), zonklok (NOAA Zarlardinge, klok uit de Date-header van google.com) of ACCESS (`nt`); bewegingspixels blijven op LDR-donker; `/json` ongewijzigd |
 | **v3.23** | 17/12/2026 | **Opslaan zonder herstart** waar het kan (herstart enkel voor kamernaam, Wi-Fi, IP, aantal pixels, optionele sensoren, SCD41-instellingen; label "(herstart nodig)"), vakjes R/G/B bij de eigen kleur per pixel |
 | **v3.22** | 12/12/2026 | **DS18B20 op adres, met rol** (kamer · meetpunt): Herscan houdt nummers, ontbrekende sensor "vergeten", config terugzetten via adres, `/json` `f` = kamer en `ah`…`ao` = meetpunten (fout weg: sensor dubbel bij kamer ≠ 1), DS-tabel in `/settings` |
 | **v3.21** | 12/12/2026 | **OTA enkel ROOM-firmware:** herkenningstekst in de firmware, `/update` breekt af zonder (na de vergissing met de VAKANTIEHUIZEN-sketch op de B&B, 11/12) |
