@@ -26,7 +26,7 @@ Photon-pinnen nagekeken in de productiesketches; ESP32-IO volgens de shield-mapp
 **Vervalt:**
 - CO2 via PWM (CM1106 / MH-Z19), want de SCD41 meet via I2C;
 - de stofsensor Sharp (D7/A2) en de alert-LDR (A7);
-- de TSL2561 (zonlicht hoort op ACCESS of OUTSIDE);
+- de TSL2561 als vaste room-sensor: waar hij komt, ligt nog open (zie ROOM_STANDAARD: een ROOM- of ACCESS-controller bij een raam met zicht op de hemel, die de waarde doorgeeft);
 - de 2 relais van R7 (D2/A0), want die worden Powerpixels;
 - de vaste DS18B20-adressen.
 

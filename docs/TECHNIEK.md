@@ -118,7 +118,7 @@ Sheet "R-ROOMS Log" (`1UiaexdpgpL3XjPWHNdMEbJ18_H9yp1w_VN8VBdVCpY0`), tabblad **
 ## 9. Geleerde lessen (kort)
 
 - **Matter** op de ESP32 weg (v3.0): grootste vrije blok van ±30 naar ±245 KB.
-- **TSL2561** verdacht van herstarts; hoort niet op een room.
+- **TSL2561** was verdacht van herstarts (defecte sensor op het testbord). Plaats nog open: zie ROOM_STANDAARD.
 - **Adafruit-DHT** gaf interrupt-watchdog-herstarts → eigen uitlezing (v3.4.4).
 - **DS18B20 blokkerend** (`delay(750)`) legde de lus en dus elk effect stil → niet-blokkerend (v3.8b).
 - **Vakantiehuizen 26–28/11:** de problemen van het Ysermonde-bord kwamen door het netwerk (vast IP in de DHCP-reeks, DNS van de router antwoordde niet). Overgenomen in v3.13: DNS-reserve, setup enkel AP, nood-AP pauzeert bij een bezoeker, geen SNTP. **Niet** overgenomen: een andere AsyncTCP-versie.
