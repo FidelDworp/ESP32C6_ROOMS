@@ -7,7 +7,7 @@ De room-controllers van de Zarlar-thuisautomatisering in Zarlardinge. Elke room 
 | Controller | Adres | Stand |
 |---|---|---|
 | **Eetplaats** (room80, testbord met alle sensoren) | `192.168.0.80` · http://eetplaats.local/ | **v3.21** |
-| **B&B** | `192.168.0.75` | kast klaar 5/12, aansluiten en opstarten volgens [BANDB](docs/BANDB.md) |
+| **Gastenkamer** | `192.168.0.75` | kast klaar 5/12, aansluiten en opstarten volgens [BANDB](docs/BANDB.md) |
 | Badkamer · Inkom · Keuken · Wasplaats · Zitplaats | `.76` · `.77` · `.78` · `.79` · `.81` | nog op de Photon; overstap volgens [aansluitingen](docs/aansluitingen.md) |
 
 **Firmware:** `bin/ESP32_C6_ROOM_v3.25.ino.bin` (OTA via `http://<ip>/update`), v3.24 als terugval (ook via OTA), `…_v3.25_VOLLEDIG.bin` voor een nieuw bord via de browser (**nooit** via OTA; vanaf v3.15 weigert `/update` het).
@@ -16,7 +16,7 @@ De room-controllers van de Zarlar-thuisautomatisering in Zarlardinge. Elke room 
 
 Zoals ze nu in `/settings` staan. De volledige lijst staat in de configbestanden in `bin/`. Het Wi-Fi-wachtwoord staat bewust **niet** in deze publieke repo.
 
-| Instelling (`/settings`) | Eetplaats | B&B (gepland) |
+| Instelling (`/settings`) | Eetplaats | Gastenkamer (gepland) |
 |---|---|---|
 | Kamernaam · mDNS | `Eetplaats` · `eetplaats.local` | `B&B` |
 | Vast IP | `192.168.0.80` | `192.168.0.75` |
@@ -39,7 +39,7 @@ Zoals ze nu in `/settings` staan. De volledige lijst staat in de configbestanden
 | Document | Voor wie | Inhoud |
 |---|---|---|
 | [`docs/ROOM_STANDAARD.md`](docs/ROOM_STANDAARD.md) | FiDel, Maarten | **Wat er in een room zit** (en wat bewust niet): pinnen, opties, Powerpixels, generieke I/O, spelregels tegen feature creep |
-| [`docs/BANDB.md`](docs/BANDB.md) | FiDel, Maarten | **B&B:** lichtkringen en Powerpixels, zekeringen, voedingen, montage- en opstartplan, ACCESS3 op hetzelfde bord, schema en foto's |
+| [`docs/BANDB.md`](docs/BANDB.md) | FiDel, Maarten | **Gastenkamer:** lichtkringen en Powerpixels, zekeringen, voedingen, montage- en opstartplan, ACCESS3 op hetzelfde bord, schema en foto's |
 | [`docs/aansluitingen.md`](docs/aansluitingen.md) | FiDel | **Overstap van de andere Photon-rooms:** wat per room aangesloten wordt, ombouw, meten vóór aansluiten, nieuwe SCD41 |
 | [`docs/CONTROLLER_VERVANGEN.md`](docs/CONTROLLER_VERVANGEN.md) | **Maarten**, iedereen | **Defecte controller vervangen**, zonder programmeerkennis (firmware via de browser, configbestand terugzetten) |
 | [`docs/TECHNIEK.md`](docs/TECHNIEK.md) | FiDel, Claude | Compileren en OTA, pagina's, wat de sketch doet, `/json`-sleutels, Sheet en Apps Script, config bewaren, netwerk, geleerde lessen |

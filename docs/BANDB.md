@@ -1,4 +1,4 @@
-# B&B — room-controller en verlichting
+# Gastenkamer — room-controller en verlichting
 
 Eerste room die van de Photon naar de ESP32-C6 overstapt. IP `192.168.0.75`, rij R-BandB op het Dashboard. Hetzelfde bord (Trespa-plaat) draagt ook **ACCESS3** (buitenlicht). Hardware gebouwd op 28/11/2026, kast afgewerkt op 5/12.
 
@@ -25,7 +25,7 @@ Regels voor Powerpixels: [ROOM_STANDAARD §1.3](ROOM_STANDAARD.md#13-pixel-line-
 | 4 | TRIO | **Spanlampen** (5 × 4,5 W GU5,3) | ±1,9 A | 4 A | ✅ S1 ingangsdeur | beweging MOV1 |
 | strook | 11 gewone pixels | **Podium pixels** (rond het podium) | — | — | — | zie `/settings` (config 17/12) |
 
-- Nummering zoals op de plaat (29/11): pixel 0 = eerste Powerpixel na de B&B-ESP32, de strook hangt aan de uitgang van pixel 4. Het schema van 5/12 nummert zo.
+- Nummering zoals op de plaat (29/11): pixel 0 = eerste Powerpixel na de gastenkamer-ESP32, de strook hangt aan de uitgang van pixel 4. Het schema van 5/12 nummert zo.
 - In `/settings`: **5 gewone pixels** (eigen kleur wit) + effectstrook van **11** pixels "Podium pixels" (config 17/12 in `bin/` is de waarheid). De modus is per pixel vrij te kiezen.
 - **Vervangen 5/12:** Powerpixel 1 (Badkamer) gaf de data door, maar hield alle drie de kanalen aan, ook de indicatieledjes; vermoedelijk soldeerschade aan een halfgeleider. Na vervanging werkt alles. Zelfde symptoom later: eerst de schakelaar loskoppelen, dan de Powerpixel vervangen.
 - **Spanlampen:** Paulmann CorDuo Mac II, zie hieronder.
@@ -85,7 +85,7 @@ Regels voor Powerpixels: [ROOM_STANDAARD §1.3](ROOM_STANDAARD.md#13-pixel-line-
 - **Zekeringen** (tekening 18/11; de actuele waarden staan in het schema van 5/12): sloten 2 A, leeslampjes 2 A, badkamer 5 A, tafelspot 2 A, bedlampjes + mat 2 A, spanlampen 4 A, fix-draadjes 2 A; 24 V 2 A, 5 V 2 A. Regel: ±1,25–1,5× de stroom van de kring, minstens 2 A.
 - **Voedingen** centraal in metalen kastjes in de kelder, voor het hele huis: 5 V (opschrift 70 A, vermoedelijk nu 5V/20A), 12 V / 13 A, 24 V / 6,5 A. Gevoed via een kring van 230 V met een **automaat C20 ("ZLVS") in de hoofdkast aan de keldertrap** (geen 16 A, afgelezen 25/12/2026): eerst daar afzetten vóór je een kastje opent (230 V op open verdeelstrips). Stijgleidingen van 6 mm² naar de **DC-zekeringkast in de badkamer**.
 - **⚠️ Kleuren van de stijgleidingen (6 mm²), ook naar de andere kasten:** **zwart = + (5V, 12V of 24V)** en **groen-geel = − (min, GND)**, niet de aarding. Het is restkabel van de zonnepaneleninstallatie. Groen-geel is volgens de AREI enkel voor de aarding, dus dit is niet conform, maar de leidingen zitten vast in het gebouw en zijn niet te vervangen. **Afspraak:** de stukken die zichtbaar zijn of open liggen (bij de kasten) worden vervangen door **rood (+) en zwart (−)**, via een lusterklem; elk overblijvend groen-geel uiteinde krijgt een label **"DC − (min), GEEN aarding"**. **Nooit** een groen-gele ader van deze leidingen losmaken of als aarding gebruiken.
-- **Aandachtspunten:** spanningsval op 5 V en 12 V over de lange stijgleiding (meten onder last); 110/220V-schakelaar van de voeding op 220V; aarding van kast en voedingen; stof uit de verluchting. Alle B&B-kringen samen aan kan de 12V-voeding dicht bij 13 A brengen (in de praktijk zelden).
+- **Aandachtspunten:** spanningsval op 5 V en 12 V over de lange stijgleiding (meten onder last); 110/220V-schakelaar van de voeding op 220V; aarding van kast en voedingen; stof uit de verluchting. Alle gastenkamer-kringen samen aan kan de 12V-voeding dicht bij 13 A brengen (in de praktijk zelden).
 
 ## 4. ACCESS3 op hetzelfde bord
 
@@ -107,7 +107,7 @@ Buitenlicht N2, E1, E2 via **drie 24V-drivers van 300 mA** (één per LED-paar).
 8. **Zekering van het fix-draadje** plaatsen: 12V meten op het fix-draadje van elke Powerpixel. Er mag geen lamp branden.
 9. **Lampzekeringen één voor één** plaatsen: geen lamp mag vanzelf aangaan. Per kring Maartens schakelaar testen (aan/uit).
 10. **24V-zekering** plaatsen: kijken hoe de drivers reageren zonder PWM-signaal (uit, of volledig aan?).
-11. **Eerst de B&B-ESP32** insteken, geflasht met de laatste ROOM-sketch (nieuw bord: `…_VOLLEDIG.bin`). `/json` nakijken. In `/settings`: kamernaam, IP .75, MOV2, SCD41 en thermostaatcontact aan; pixels zoals in §2. Elke Powerpixel apart testen. Vermogen per kring (W) invullen zodra het gemeten is. Diagnose → eenmaal "Ongebruikte NVS-gegevens wissen". SCD41 kalibreren ([aansluitingen §3](aansluitingen.md#3-bij-elke-nieuwe-scd41)). Op het Dashboard R-BandB op **actief** zetten (logging). Config downloaden naar `bin/BB_config_<datum>.json`.
+11. **Eerst de gastenkamer-ESP32** insteken, geflasht met de laatste ROOM-sketch (nieuw bord: `…_VOLLEDIG.bin`). `/json` nakijken. In `/settings`: kamernaam, IP .75, MOV2, SCD41 en thermostaatcontact aan; pixels zoals in §2. Elke Powerpixel apart testen. Vermogen per kring (W) invullen zodra het gemeten is. Diagnose → eenmaal "Ongebruikte NVS-gegevens wissen". SCD41 kalibreren ([aansluitingen §3](aansluitingen.md#3-bij-elke-nieuwe-scd41)). Op het Dashboard R-BandB op **actief** zetten (logging). Config downloaden naar `bin/BB_config_<datum>.json`.
 12. Dan de **ACCESS3-ESP32** insteken: PWM E, PWM N2, PIR E, PIR N2 en de reeds testen.
 13. Na **een uur** branden: Powerpixels, drivers en zekeringhouders voelen, schroefklemmen natrekken; **12 V meten op het bord met alle lampen aan** (spanningsval over de kabel uit de kelder).
 
@@ -115,29 +115,29 @@ Buitenlicht N2, E1, E2 via **drie 24V-drivers van 300 mA** (één per LED-paar).
 
 **Schema (5/12).** De volledige bedrading van de kast boven de ingangsdeur, op één blad:
 - **Bovenaan (alu-plaat, 820 × 430 mm):** de voedingen +5V, +12V en +24V met hun GND, het 12V-zekeringblok (één zekering per lichtkring), het kleine zekeringblok voor 24V (buitenleds) en 5V (controllers), de GND-blokken en links de klemmen naar de lichtkringen (12V sloten, leeslampjes, badkamer, tafelspot, bedlamp & mat, spanlampen).
-- **Onderaan (Trespa-plaat, 960 × 100 mm):** links de drie 24V-drivers van 300 mA voor de buitenleds N2, E1 en E2; de PIR-printjes en het shield van ACCESS3; dan de vijf Powerpixels (4 Spanlampen → 0 Leeslampjes) met de drie schakelaars van Maarten, en rechts de B&B-controller met Roomsense, thermostaat en CO2. De groene stippellijn is de pixel-line, die na pixel 4 doorloopt naar de 12 pixels rond het podium (11 pixels).
+- **Onderaan (Trespa-plaat, 960 × 100 mm):** links de drie 24V-drivers van 300 mA voor de buitenleds N2, E1 en E2; de PIR-printjes en het shield van ACCESS3; dan de vijf Powerpixels (4 Spanlampen → 0 Leeslampjes) met de drie schakelaars van Maarten, en rechts de gastenkamer-controller met Roomsense, thermostaat en CO2. De groene stippellijn is de pixel-line, die na pixel 4 doorloopt naar de 12 pixels rond het podium (11 pixels).
 - **Rechtsboven:** de pinnen van ACCESS3 (Roomsense en Option, met meetwaarden) en een kaartje van de buitenverlichting en PIR's rond het huis (ACCESS1–3).
 - **Linksboven:** het montage- en opstartplan (zoals §5).
 
-![Schema B&B en ACCESS3](schema/ACCESS3-BB_bedrading_2026-12-05.png)
+![Schema gastenkamer en ACCESS3](schema/ACCESS3-BB_bedrading_2026-12-05.png)
 
 Voor afdrukken of inzoomen: [de PDF](schema/ACCESS3-BB_bedrading_2026-12-05.pdf).
 
 > **Let op:** de tekst van het opstartplan linksboven op het schema is ouder dan de tekening. Daar staat "17 pixels" en "0 Spanlamp. … 4 Leeslampjes". Geldig is: **5 gewone pixels + effectstrook van 11 ("Podium pixels")**, met **0 Leeslampjes, 1 Badkamer, 2 Tafelspot, 3 Bedlampjes, 4 Spanlampen**, zoals de tekening zelf, de labels in de kast en §2.
 
 
-**Powerpixels (29/11).** Van rechts naar links: B&B-controller, dan pixel 0 Leeslampjes, 1 Badkamer, 2 Tafelspot, 3 Bedlampjes, 4 Spanlampen. De drie kanalen van elke Powerpixel zijn doorverbonden (wit). De schakelaars van Maarten hangen aan de witte klemmetjes: S3 op pixel 1 (badkamer), S2 op pixel 2 (tafelspot), S1 op pixel 4 (spanlampen). De rode draadjes zijn de fix-draadjes naar +12V (Wago "12"). Links aan pixel 4 komt de effectstrook ("Podium pixels", 11).
+**Powerpixels (29/11).** Van rechts naar links: Gastenkamer-controller, dan pixel 0 Leeslampjes, 1 Badkamer, 2 Tafelspot, 3 Bedlampjes, 4 Spanlampen. De drie kanalen van elke Powerpixel zijn doorverbonden (wit). De schakelaars van Maarten hangen aan de witte klemmetjes: S3 op pixel 1 (badkamer), S2 op pixel 2 (tafelspot), S1 op pixel 4 (spanlampen). De rode draadjes zijn de fix-draadjes naar +12V (Wago "12"). Links aan pixel 4 komt de effectstrook ("Podium pixels", 11).
 
-![Powerpixels B&B](fotos/bandb_powerpixels_2026-11-29.jpg)
+![Powerpixels gastenkamer](fotos/bandb_powerpixels_2026-11-29.jpg)
 
-**Trespa-plaat (29/11).** Links ACCESS3: de drie 24V-drivers voor het buitenlicht (N2, E1, E2), het shield met de RJ45's en de ACCESS3-controller (blauw). Rechts de B&B: de Powerpixels en de B&B-controller. Erboven de tekening.
+**Trespa-plaat (29/11).** Links ACCESS3: de drie 24V-drivers voor het buitenlicht (N2, E1, E2), het shield met de RJ45's en de ACCESS3-controller (blauw). Rechts de gastenkamer: de Powerpixels en de gastenkamer-controller. Erboven de tekening.
 
-![Trespa-plaat B&B en ACCESS3](fotos/bandb_trespa_2026-11-29.jpg)
+![Trespa-plaat gastenkamer en ACCESS3](fotos/bandb_trespa_2026-11-29.jpg)
 
-**Bedradingskast klaar (2/12), met de tekening.** Bovenaan op de alu-plaat: links de klemmen naar de lichtkringen (deursloten, leeslampjes, badkamer, tafelspot, bedlampjes, spanlampen), het GND-blok, het 12V-zekeringblok (één zekering per kring, gelabeld), het kleine zekeringblok (buitenleds, controllers) en rechts nog een GND-blok. Onderaan op de Trespa-plaat, van links naar rechts: de klemmen naar de buitenleds (N2, E1, E2) met hun drie 24V-drivers, de shields en ACCESS3, de Powerpixels (Spanlampen → Leeslampjes, met de aansluiting "Pixelstring" voor de strook links) en het B&B-shield.
+**Bedradingskast klaar (2/12), met de tekening.** Bovenaan op de alu-plaat: links de klemmen naar de lichtkringen (deursloten, leeslampjes, badkamer, tafelspot, bedlampjes, spanlampen), het GND-blok, het 12V-zekeringblok (één zekering per kring, gelabeld), het kleine zekeringblok (buitenleds, controllers) en rechts nog een GND-blok. Onderaan op de Trespa-plaat, van links naar rechts: de klemmen naar de buitenleds (N2, E1, E2) met hun drie 24V-drivers, de shields en ACCESS3, de Powerpixels (Spanlampen → Leeslampjes, met de aansluiting "Pixelstring" voor de strook links) en het gastenkamer-shield.
 
-![Bedradingskast B&B en ACCESS3](fotos/bandb_klaar_2026-12-02.jpg)
+![Bedradingskast gastenkamer en ACCESS3](fotos/bandb_klaar_2026-12-02.jpg)
 
-**Kast boven de deur (8/12).** De kast op zijn plaats boven de ingangsdeur van de B&B, onder het dak. Rechtsboven komen 5V, 12V en 24V binnen uit de kelder; rechts de dikke voedingskabels met lusterklemmen, met een centrale schroef op de houten wand. Links de kabels naar de lichtkringen en het buitenlicht.
+**Kast boven de deur (8/12).** De kast op zijn plaats boven de ingangsdeur van de gastenkamer, onder het dak. Rechtsboven komen 5V, 12V en 24V binnen uit de kelder; rechts de dikke voedingskabels met lusterklemmen, met een centrale schroef op de houten wand. Links de kabels naar de lichtkringen en het buitenlicht.
 
-![Kast boven de deur van de B&B](fotos/bandb_deur_2026-12-08.jpg)
+![Kast boven de deur van de gastenkamer](fotos/bandb_deur_2026-12-08.jpg)

@@ -1,7 +1,7 @@
 # Zarlar ROOM: aansluitingen bij de overstap van Photon naar ESP32-C6
 
 *v0.6 — 28 nov 2026 — Filip Delannoy (FiDel).*
-> **De standaard staat in [`ROOM_STANDAARD.md`](ROOM_STANDAARD.md)**; bij twijfel geldt de standaard. **De B&B** staat apart in [`BANDB.md`](BANDB.md). Bron: `Zarlar_Photon_inventaris_v3.xlsx` (Photon-sketches R1–R8).
+> **De standaard staat in [`ROOM_STANDAARD.md`](ROOM_STANDAARD.md)**; bij twijfel geldt de standaard. **De gastenkamer** staat apart in [`BANDB.md`](BANDB.md). Bron: `Zarlar_Photon_inventaris_v3.xlsx` (Photon-sketches R1–R8).
 
 De Photons in de rooms worden vervangen door een ESP32-C6 op het Zarlar shield. **Een ESP32-pin mag nooit meer dan 3,3 V zien.** Dit document beschrijft wat er per room aangesloten wordt (§1), wat er per room aan de bestaande sensoren moet gebeuren (§2) en wat er bij een nieuwe SCD41 te doen is (§3). ACCESS (buitenlicht) staat in de repo `ESP32C6_ACCESS`.
 
@@ -11,7 +11,7 @@ De Photons in de rooms worden vervangen door een ESP32-C6 op het Zarlar shield. 
 
 Photon-pinnen nagekeken in de productiesketches; ESP32-IO volgens de shield-mapping van ROOM v3.1.
 
-| Signaal | Photon | Connector | ESP32-C6 | Toestel / spanning | R1 B&B | R2 BADK | R3 INKOM | R4 KEUK | R5 WASPL | R6 EETPL | R7 ZITPL |
+| Signaal | Photon | Connector | ESP32-C6 | Toestel / spanning | R1 gastenkamer | R2 BADK | R3 INKOM | R4 KEUK | R5 WASPL | R6 EETPL | R7 ZITPL |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | DS18B20 | D3 | RoomSense | IO3 | 3,3 V | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | DHT22 | D6 | RoomSense | IO6 | 3,3 V | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -30,9 +30,9 @@ Photon-pinnen nagekeken in de productiesketches; ESP32-IO volgens de shield-mapp
 - de 2 relais van R7 (D2/A0), want die worden Powerpixels;
 - de vaste DS18B20-adressen.
 
-**SCD41:** 4× GY-SCD41 (5 nov). De sensor komt bij de controller op de I2C-bus (IO13/IO11): minstens 10–20 cm van de controller en de pixels, en niet erboven. Hij vervangt de CM1106 in de B&B en op de TESTROOM; de keukensensor verhuist naar de tv-wand in de ZITPL. De DHT22 blijft.
+**SCD41:** 4× GY-SCD41 (5 nov). De sensor komt bij de controller op de I2C-bus (IO13/IO11): minstens 10–20 cm van de controller en de pixels, en niet erboven. Hij vervangt de CM1106 in de gastenkamer en op de TESTROOM; de keukensensor verhuist naar de tv-wand in de ZITPL. De DHT22 blijft.
 
-**Thermostaat:** KEUK, EETPL en ZITPL zijn rechtstreeks bedraad naar de HVAC. B&B, BADK, INKOM en WASPL sturen een bericht naar de HVAC.
+**Thermostaat:** KEUK, EETPL en ZITPL zijn rechtstreeks bedraad naar de HVAC. Gastenkamer, BADK, INKOM en WASPL sturen een bericht naar de HVAC.
 
 **HC-SR501:** voeding 5 V, maar de uitgang is 3,3 V (er zit een 3,3 V-regelaar op het moduletje). Een serieweerstand met klemdiodes volstaat dus als bescherming.
 
@@ -40,14 +40,14 @@ Photon-pinnen nagekeken in de productiesketches; ESP32-IO volgens de shield-mapp
 
 ### 2.1 Twee regels voor alle rooms
 
-1. **RoomSense-kant op 3,3 V.** Shield-jumper Sense pin 8 op **3V3** en elke RoomSense-box ombouwen zoals de B&B: PIR → **AM312**, DHT22 en LDR op 3V3. De oude boxen hangen vermoedelijk op 5 V (de Photon-sketch waarschuwt: LDR "not 5V tolerant, 22k series resistor"). Dan zouden DHT22 (IO6) en LDR (IO1) boven 3,3 V uitkomen.
+1. **RoomSense-kant op 3,3 V.** Shield-jumper Sense pin 8 op **3V3** en elke RoomSense-box ombouwen zoals de gastenkamer: PIR → **AM312**, DHT22 en LDR op 3V3. De oude boxen hangen vermoedelijk op 5 V (de Photon-sketch waarschuwt: LDR "not 5V tolerant, 22k series resistor"). Dan zouden DHT22 (IO6) en LDR (IO1) boven 3,3 V uitkomen.
 2. **Option-kant: voeding mag 5 V blijven, de signalen niet.** De Option-kabel levert zowel 5 V (pin 1) als 3V3 (pin 8). De MOV2-PIR's (HC-SR501) blijven op 5 V, alleen of samengevoegd via een PIReX-diodebordje. Hun uitgang is 3,3 V. Controle: **meten** (§2.3).
 
 ### 2.2 Per room
 
 | Room | RoomSense-kant | Option-kant | Nieuw |
 |---|---|---|---|
-| **R1 B&B** | ✅ al op 3V3 | TSTAT: blijft. MOV2 (HC-SR501, trap): blijft op 5 V, signaal meten. CM1106: **verwijderd**. | SCD41 bij de controller. 5 Powerpixels (TRIO) + strook van 11 ("Podium pixels"), zie [BANDB](BANDB.md). |
+| **R1 gastenkamer** | ✅ al op 3V3 | TSTAT: blijft. MOV2 (HC-SR501, trap): blijft op 5 V, signaal meten. CM1106: **verwijderd**. | SCD41 bij de controller. 5 Powerpixels (TRIO) + strook van 11 ("Podium pixels"), zie [BANDB](BANDB.md). |
 | **R2 BADK** | werkt volgens FiDel al op 3V3 (25/12/2026), nameten | TSTAT: blijft. | SCD41 bij de controller. |
 | **R3 INKOM** | ombouwen naar 3V3; **stofsensor (Sharp) loskoppelen** | TSTAT: blijft. MOV2 (toilet + vestiaire, 2 PIR's): blijft op 5 V, signaal meten. **Alert-LDR loskoppelen.** | — |
 | **R4 KEUK** | ombouwen naar 3V3 | niets (TSTAT via HVAC); Option-kabel niet nodig | — (CO2 verhuist naar ZITPL) |
@@ -74,7 +74,7 @@ Tip: een **1 kΩ in serie** op de MOV2-ader (bv. in het klemmenbordje) beschermt
 
 ## 4. Uitrol
 
-1. B&B als eerste room: opstarten volgens [BANDB](BANDB.md) §5.
+1. Gastenkamer als eerste room: opstarten volgens [BANDB](BANDB.md) §5.
 2. De andere rooms één per één: RoomSense ombouwen naar 3V3, meten (§2.3), ESP32 in de plaats van de Photon, zelfde sketch. Na het instellen het configbestand downloaden naar `bin/`.
 
 ## 5. Open punt

@@ -16,7 +16,7 @@ curl -L -o ~/Downloads/room.bin https://raw.githubusercontent.com/FidelDworp/ESP
 ls -l ~/Downloads/room.bin
 curl -H "Expect:" --max-time 300 -F "update=@$HOME/Downloads/room.bin" http://192.168.0.80/update
 ```
-`-H "Expect:"` is nodig: zonder wacht curl op een akkoord van de controller en breekt de upload bij zwak Wi-Fi af ("Broken pipe", B&B 14/12).
+`-H "Expect:"` is nodig: zonder wacht curl op een akkoord van de controller en breekt de upload bij zwak Wi-Fi af ("Broken pipe", gastenkamer 14/12).
 
 **Nieuw bord zonder Arduino IDE:** `bin/…_VOLLEDIG.bin` (bootloader + partitietabel + firmware) op adres `0x0` via https://espressif.github.io/esptool-js/ in Chrome/Edge, zie [CONTROLLER_VERVANGEN](CONTROLLER_VERVANGEN.md).
 
@@ -111,7 +111,7 @@ Sheet "R-ROOMS Log" (`1UiaexdpgpL3XjPWHNdMEbJ18_H9yp1w_VN8VBdVCpY0`), tabblad **
 
 ## 8. Netwerk
 
-- **IP-plan:** .50 RPi · .60 Dashboard · .70 HVAC · .71 ECO · .73 S-ENERGY · .75 B&B · .76 Badkamer · .77 Inkom · .78 Keuken · .79 Wasplaats · .80 Eetplaats · .81 Zitplaats · .82/.83/.84 ACCESS1/2/3.
+- **IP-plan:** .50 RPi · .60 Dashboard · .70 HVAC · .71 ECO · .73 S-ENERGY · .75 gastenkamer · .76 Badkamer · .77 Inkom · .78 Keuken · .79 Wasplaats · .80 Eetplaats · .81 Zitplaats · .82/.83/.84 ACCESS1/2/3.
 - **Vaste IP's onder .100**, buiten de DHCP-reeks. Ze staan in de controller zelf (Telenet laat geen DHCP-reservering toe).
 - **Apple Home** via de RPi-bridge (`matterbridge-zarlar`), geen Matter op de ESP32. De Portal (`192.168.0.50:3000`) gebruikt `/json`, `/capabilities`, de toggle-adressen, `/setcolor` en `/set_home`.
 

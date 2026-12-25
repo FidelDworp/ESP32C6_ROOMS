@@ -90,7 +90,7 @@ De pinnen van RoomSense en Option die niet voor de kern of de opties gebruikt wo
 | Relais op de controller | Worden Powerpixels |
 | TSL2561 (zonlicht, lux) | **Plaats nog open (FiDel 20/12/2026).** Alle controllers hebben de zonlichtwaarde nodig; elke ROOM- of ACCESS-controller kan de sensor uitlezen en de waarde aan de andere doorgeven. Hij komt op de controller die het best bij een raam zit met altijd zicht op de hemel (vervangt S-OUTSIDE). Let op: 7/11 was de defecte TSL2561 op het testbord verdacht van herstarts, dus eerst testen met een nieuwe sensor. Tot dan komt dag/nacht in de room uit de eigen LDR met een instelbare nachtdrempel |
 | OLED, keypad, vaste DS18B20-adressen | Vervallen |
-| **Buitenlicht** (oost- en noordgevel bij de B&B) | Eigen controller(s) **ACCESS2, ACCESS3…** met de ACCESS-sketch |
+| **Buitenlicht** (oost- en noordgevel bij de gastenkamer) | Eigen controller(s) **ACCESS2, ACCESS3…** met de ACCESS-sketch |
 | **Pixelklok** en andere extra's in de ZITPL | Eigen extra ESP32 in de zitplaats |
 
 ---
