@@ -53,7 +53,7 @@ Photon-pinnen nagekeken in de productiesketches; ESP32-IO volgens de shield-mapp
 | **R4 KEUK** | ombouwen naar 3V3 | niets (TSTAT via HVAC); Option-kabel niet nodig | — (CO2 verhuist naar ZITPL) |
 | **R5 WASPL** | ombouwen naar 3V3 | TSTAT: blijft. MOV2 (2 PIR's plafond): blijft op 5 V, signaal meten. | — |
 | **R6 EETPL** | ombouwen naar 3V3 | niets (TSTAT via HVAC) | — |
-| **R7 ZITPL** | **nieuwe RoomSense-box** (heeft er nu geen; te bevestigen, want volgens FiDel hangt er een in elke zone met een controller, 25/12/2026) | niets (TSTAT via HVAC) | SCD41 bij de controller (tv-wand, naast de tv); 2 Powerpixels + 12 klokpixels in de plaats van de 2 relais. |
+| **R7 ZITPL** | **nieuwe RoomSense-box** (nog niet in gebruik, bevestigd door FiDel 25/12/2026). Aan het plafond, naast de CO-sensor, komen 8 UTP-draden uit: RJ45-stekker eraan zetten, elke draad eerst doormeten, en pin 7 (GND) en 8 (3V3) controleren vóór het insteken | niets (TSTAT via HVAC) | SCD41 bij de controller (tv-wand, naast de tv); 2 Powerpixels + 12 klokpixels in de plaats van de 2 relais (die schakelen nu 12 V: muurspots, 4 lampen, en RGB-strip rond de tv). |
 
 ### 2.3 Meten vóór je de ESP32 aansluit
 
