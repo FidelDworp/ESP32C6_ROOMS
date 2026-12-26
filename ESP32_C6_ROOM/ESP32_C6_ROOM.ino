@@ -1,4 +1,4 @@
-// ESP32-C6 ROOM v3.25 — 17 dec 2026 — zonder Matter
+// ESP32-C6 ROOM v3.26 — 26 dec 2026 — zonder Matter
 // Zarlar thuisautomatisering — Room controller, één sketch voor alle kamers (verschillen = /settings, NVS)
 // Filip Delannoy — Zarlardinge (BE) — repo FidelDworp/ESP32C6_ROOMS
 //
@@ -6,6 +6,12 @@
 //   schetsmap (Custom: nvs 20 KB, otadata 8 KB, app0/app1 6 MB, spiffs ~4 MB). Seriële monitor en eerste flash via de
 //   USB-C-poort "UART" (115200 baud); de poort "USB" (IO12/IO13) wordt niet gebruikt. Daarna alles via OTA (/update).
 //
+// v3.26 (26dec26): SLIMME STOPCONTACTEN PER LAMP (FiDel 26/12, zoals VAKANTIEHUIZEN). /settings: per gewone pixel veld
+//                 "Stopcontacten" = "ip:naam,ip:naam" (max. 3 per pixel, 12 samen), Shelly of, met "E" voor het IP,
+//                 Edimax SP-2101W. Ze volgen de lamp: aan = aan, uit = uit (dimmen telt niet). Versturen in een eigen
+//                 taak (plugTask), zodat lampen en verwarming niet wachten; mislukt = na 5 s en daarna elke 30 s opnieuw.
+//                 Na een herstart wordt de stand eenmaal verstuurd. /advanced toont per stopcontact de laatste
+//                 opdracht. NVS plug_N (ook in het configbestand). Live toe te passen. /json ongewijzigd.
 // v3.25 (17dec26): OUDE PIXEL-RESTJES IN NVS OPRUIMEN (to-do 2e). Bij de opstart enkel pixel_nick_N voor de gewone
 //                 pixels aanmaken (was altijd 0-29) en wissen: pixel_nick_N en pixel_user_on_N vanaf het aantal pixels,
 //                 pixel_on_N boven FXI. pixel_on_<FXI> blijft (aan/uit van de effectstrook). Meer pixels instellen geeft
@@ -74,6 +80,16 @@
 #include "driver/gpio.h"     // v3.4.4: gpio_get_level
 #include "nvs.h"             // v3.4.4: NVS-bezetting in Diagnose
 struct NvsNs { char name[16]; size_t used; };   // v3.4.5: hier bovenaan (vóór de automatische prototypes)
+struct Plug {              // v3.26: slim stopcontact dat een lamp volgt
+  uint8_t  px;             // gewone pixel
+  bool     edi;            // true = Edimax, false = Shelly
+  bool     want;           // gewenste stand (loop)
+  int8_t   sent;           // laatst bevestigde stand, -1 = nog geen
+  uint8_t  fails;          // mislukte pogingen na elkaar
+  uint32_t next_ms;        // vroegste volgende poging na een fout
+  char     ip[16];
+  char     name[24];
+};
 
 // v3.12: labels voor config-export en -terugzetten, in de volgorde van /settings. Sleutel op '*' = reeks
 // (sleutel + volgnummer, label met %d). kind: 's' gewoon, 'x' geheim (***), 'f' float (blob van 4 bytes).
@@ -108,6 +124,7 @@ const CfgLabel CFG_LABELS[] = {
   {"px_modes",        "Pixelmodi (per pixel 0 manueel, 1 MOV1, 2 MOV2, 3 nachtlampje)", 's', 's'},
   {"px_cols",         "Pixelkleuren (per pixel: aan + R G B, hex)", 's', 'h'},
   {"px_watt",         "Vermogen per lamp bij vol aan (0,1 W per pixel, laatste = strook, hex)", 's', 'h'},   // v3.18
+  {"plug_*",          "Pixel %d: stopcontacten (ip:naam, E voor het ip = Edimax)", 's', 's'},   // v3.26
   {"kwh_px",          "Teller: verbruik per lamp (Wh als float, hex) - niet teruggezet", 's', '-'},   // v3.20
   {"kwh_rst",         "Teller: laatste reset (s sinds 1970, tijd van de browser) - niet teruggezet", 's', '-'},
   {"co2_en",          "SCD41 (CO2) aanwezig (1 = ja)", 's', 'b'},
@@ -182,7 +199,7 @@ void releaseUsbPins() {
   usb_serial_jtag_ll_phy_enable_pad(false);
 }
 
-#define ROOM_VERSION "v3.25"  // v3.2: enige plaats met het versienummer
+#define ROOM_VERSION "v3.26"  // v3.2: enige plaats met het versienummer
 // v3.21: herkenningstekst — zit in elke ROOM-firmware; /update weigert een bestand zonder (andere sketch)
 const char ROOM_FW_ID[] = "ZARLAR-ROOM-FW-ID";
 static bool   ota_id_found = false;
@@ -669,6 +686,17 @@ long    kwh_reset_t = 0;              // lokale tijd (s sinds 1970) van de laats
 volatile long kwh_reset_req = -1;     // gevraagd door /kwh_reset (waarde = tijd van de browser)
 unsigned long kwh_last_ms = 0, kwh_save_ms = 0;
 #define KWH_SAVE_MS (15UL * 60000UL)
+// v3.26: slimme stopcontacten. plugs[] wordt gelezen en geschreven onder plug_mux; plug_gen telt elke herlading.
+#define MAX_PLUGS        12
+#define MAX_PLUGS_PER_PX 3
+#define PLUG_CFG_LEN     110
+#define EDIMAX_USER "admin"      // fabriekslogin (enkel lokaal netwerk)
+#define EDIMAX_PASS "1234"
+Plug     plugs[MAX_PLUGS];
+int      plugs_n = 0;
+uint32_t plug_gen = 0;
+SemaphoreHandle_t plug_mux = NULL;
+TaskHandle_t      plug_task = NULL;
 
 
 uint8_t currR[30], currG[30], currB[30];
@@ -953,6 +981,134 @@ void loadDayNight() {
 }
 
 // v3.23: instellingen die geen herstart vragen opnieuw uit NVS lezen en meteen toepassen (enkel vanuit loop())
+// ============== v3.26: SLIMME STOPCONTACTEN ==============
+// "ip:naam,ip:naam" van pixel px toevoegen aan t[]; ongeldige stukken overslaan. Geeft het nieuwe aantal.
+int plugParse(const char* cfg, int px, Plug* t, int n) {
+  char buf[PLUG_CFG_LEN]; strlcpy(buf, cfg, sizeof(buf));
+  int here = 0; char* sp = nullptr;
+  for (char* e = strtok_r(buf, ",", &sp); e && n < MAX_PLUGS && here < MAX_PLUGS_PER_PX; e = strtok_r(nullptr, ",", &sp)) {
+    while (*e == ' ') e++;
+    bool edi = (*e == 'E' || *e == 'e');
+    if (edi) e++;
+    char* c = strchr(e, ':');
+    if (c) *c = 0;
+    for (int k = strlen(e); k > 0 && e[k - 1] == ' '; k--) e[k - 1] = 0;
+    IPAddress a;
+    if (strlen(e) > 15 || !a.fromString(e)) continue;
+    Plug& q = t[n];
+    memset(&q, 0, sizeof(q));
+    q.px = px; q.edi = edi; q.sent = -1;
+    strlcpy(q.ip, e, sizeof(q.ip));
+    strlcpy(q.name, (c && c[1]) ? c + 1 : e, sizeof(q.name));
+    n++; here++;
+  }
+  return n;
+}
+// Uit NVS laden (setup en na Opslaan). Een ongewijzigd stopcontact houdt zijn bevestigde stand.
+void loadPlugs() {
+  static Plug t[MAX_PLUGS];   // enkel vanuit setup/loop
+  int n = 0;
+  for (int i = 0; i < pixels_num; i++) {
+    char k[12]; snprintf(k, sizeof(k), "plug_%d", i);
+    if (!preferences.isKey(k)) continue;
+    n = plugParse(preferences.getString(k, "").c_str(), i, t, n);
+  }
+  if (!plug_mux) plug_mux = xSemaphoreCreateMutex();
+  if (!plug_mux) return;
+  xSemaphoreTake(plug_mux, portMAX_DELAY);
+  for (int i = 0; i < n; i++) t[i].want = pixel_on[t[i].px];
+  for (int i = 0; i < n; i++)
+    for (int j = 0; j < plugs_n; j++)
+      if (t[i].px == plugs[j].px && t[i].edi == plugs[j].edi && !strcmp(t[i].ip, plugs[j].ip)) {
+        t[i].want = plugs[j].want; t[i].sent = plugs[j].sent;
+      }
+  memcpy(plugs, t, sizeof(plugs));
+  plugs_n = n; plug_gen++;
+  xSemaphoreGive(plug_mux);
+  Serial.printf("[STOPCONTACT] %d ingesteld\n", n);
+}
+bool plugHttp(Plug& q, bool on) {   // in plugTask
+  WiFiClient client; HTTPClient http;
+  char url[64];
+  http.setConnectTimeout(1500); http.setTimeout(3000);
+  if (q.edi) {   // XML via POST, getest op firmware 1.03
+    snprintf(url, sizeof(url), "http://%s:10000/smartplug.cgi", q.ip);
+    if (!http.begin(client, url)) return false;
+    http.setAuthorization(EDIMAX_USER, EDIMAX_PASS);
+    http.addHeader("Content-Type", "application/x-www-form-urlencoded");
+    int c = http.POST(on
+      ? "<?xml version=\"1.0\" encoding=\"UTF8\"?><SMARTPLUG id=\"edimax\"><CMD id=\"setup\"><Device.System.Power.State>ON</Device.System.Power.State></CMD></SMARTPLUG>"
+      : "<?xml version=\"1.0\" encoding=\"UTF8\"?><SMARTPLUG id=\"edimax\"><CMD id=\"setup\"><Device.System.Power.State>OFF</Device.System.Power.State></CMD></SMARTPLUG>");
+    bool ok = (c == 200) && http.getString().indexOf(">OK<") >= 0;
+    http.end();
+    return ok;
+  }
+  snprintf(url, sizeof(url), "http://%s/relay/0?turn=%s", q.ip, on ? "on" : "off");   // Shelly, alle generaties
+  if (!http.begin(client, url)) return false;
+  int c = http.GET(); http.end();
+  if (c == 404) {   // geen /relay: de RPC-weg van Gen2 en nieuwer
+    snprintf(url, sizeof(url), "http://%s/rpc/Switch.Set?id=0&on=%s", q.ip, on ? "true" : "false");
+    if (!http.begin(client, url)) return false;
+    c = http.GET(); http.end();
+  }
+  return c == 200;
+}
+// Eén ronde: elk stopcontact waarvan de stand niet klopt één keer proberen.
+void plugRound() {
+  for (int i = 0; i < MAX_PLUGS; i++) {
+    Plug q; uint32_t gen; bool doit = false;
+    xSemaphoreTake(plug_mux, portMAX_DELAY);
+    gen = plug_gen;
+    if (i < plugs_n) { q = plugs[i]; doit = (q.sent != (int8_t)q.want) && (q.fails == 0 || (int32_t)(millis() - q.next_ms) >= 0); }
+    xSemaphoreGive(plug_mux);
+    if (!doit) continue;
+    bool ok = plugHttp(q, q.want);
+    Serial.printf("[STOPCONTACT] %s (%s) %s -> %s\n", q.name, q.ip, q.want ? "aan" : "uit", ok ? "OK" : "mislukt");
+    xSemaphoreTake(plug_mux, portMAX_DELAY);
+    if (gen == plug_gen) {   // intussen niet herladen
+      if (ok) { plugs[i].sent = q.want; plugs[i].fails = 0; }
+      else { plugs[i].sent = -1; plugs[i].next_ms = millis() + (q.fails == 0 ? 5000UL : 30000UL);
+             if (plugs[i].fails < 255) plugs[i].fails++; }
+    }
+    xSemaphoreGive(plug_mux);
+  }
+}
+void plugTaskFn(void*) {
+  for (;;) {
+    if (WiFi.status() == WL_CONNECTED && !ap_mode_active) plugRound();
+    vTaskDelay(pdMS_TO_TICKS(100));
+  }
+}
+// In loop(), na de pixellogica: gewenste stand doorgeven; de taak start pas als er een stopcontact is.
+void plugFollow() {
+  if (plugs_n == 0 || !plug_mux) return;
+  xSemaphoreTake(plug_mux, portMAX_DELAY);
+  for (int i = 0; i < plugs_n; i++) {
+    bool w = pixel_on[plugs[i].px];
+    if (w != plugs[i].want) { plugs[i].want = w; plugs[i].fails = 0; }   // nieuwe opdracht: meteen proberen
+  }
+  xSemaphoreGive(plug_mux);
+  if (!plug_task && xTaskCreate(plugTaskFn, "plugs", 6144, NULL, 1, &plug_task) != pdPASS) plug_task = NULL;
+}
+int plugCount(int px) { int c = 0; for (int i = 0; i < plugs_n; i++) if (plugs[i].px == px) c++; return c; }
+// Regel per stopcontact onder de lamp op /advanced
+void plugStatusHtml(Print* p, int px) {
+  if (!plug_mux) return;
+  for (int i = 0; i < MAX_PLUGS; i++) {
+    Plug q; bool have = false;
+    xSemaphoreTake(plug_mux, portMAX_DELAY);
+    if (i < plugs_n && plugs[i].px == px) { q = plugs[i]; have = true; }
+    xSemaphoreGive(plug_mux);
+    if (!have) continue;
+    p->print(F("<br><small style=\"font-weight:normal;color:"));
+    p->print(q.fails ? F("#c00") : F("#888"));
+    p->print(F("\">&rarr; "));
+    printEsc(p, q.name);
+    p->print(q.fails ? F(": geen antwoord") : q.sent < 0 ? F(": &hellip;") : q.sent ? F(": aan") : F(": uit"));
+    p->print(F("</small>"));
+  }
+}
+
 void applyLiveSettings() {
   heating_setpoint_default = preferences.getInt(NVS_HEATING_SETPOINT, 20);
   vent_request_default     = preferences.getInt(NVS_VENT_REQUEST, 25);
@@ -975,6 +1131,7 @@ void applyLiveSettings() {
   neo_g = preferences.getUChar(NVS_NEO_G, 255);
   neo_b = preferences.getUChar(NVS_NEO_B, 255);
   loadPixelModes();   // modi, "altijd aan", eigen kleuren, W (niet de kWh-teller); loop() zet de pixels zacht om
+  loadPlugs();        // v3.26
   if (ds_count > 0) {
     ds_primary = constrain(preferences.getInt(NVS_DS_PRIMARY, 0), 0, ds_count - 1);
     temp_ds = temp_ds_arr[ds_primary];
@@ -2075,6 +2232,7 @@ void setup() {
       if (preferences.isKey(nickkey)) preferences.remove(nickkey);
       snprintf(k2, sizeof(k2), "%s%d", NVS_PIXEL_USER_ON_BASE, i); if (preferences.isKey(k2)) preferences.remove(k2);
       snprintf(k2, sizeof(k2), "%s%d", NVS_PIXEL_ON_BASE, i);      if (i > pixels_num && preferences.isKey(k2)) preferences.remove(k2);   // pixel_on_<FXI> blijft
+      snprintf(k2, sizeof(k2), "plug_%d", i); if (preferences.isKey(k2)) preferences.remove(k2);   // v3.26
       pixel_nicknames[i][0] = '\0';
       continue;
     }
@@ -2090,6 +2248,7 @@ void setup() {
   
 
 
+  loadPlugs();   // v3.26
   // === PIXEL STATES LADEN UIT NVS ===
   for (int i = 0; i < pixels_num; i++) {
     char pukey[24]; snprintf(pukey, sizeof(pukey), "%s%d", NVS_PIXEL_USER_ON_BASE, i);
@@ -2552,10 +2711,13 @@ void setup() {
       char wtxt[80] = "";   // v3.18: vermogen nu
       if (pxWattMax(i) > 0) { float wn = pxWattNow(i); w_tot += wn; w_max += pxWattMax(i);
         snprintf(wtxt, sizeof(wtxt), "<br><small id=\"pw%d\">%.1f W &middot; %.2f kWh</small>", i, wn, kwh_wh[kwhSlot(i)] / 1000.0f); }
-      p->printf("<tr data-px=\"%d\" data-c=\"%s\" data-m=\"%s\"><td class=\"label\">%s <small style=\"font-weight:normal;color:#888\">(%s)</small></td><td class=\"value\">%s%s</td>"
+      p->printf("<tr data-px=\"%d\" data-c=\"%s\" data-m=\"%s\"><td class=\"label\">%s <small style=\"font-weight:normal;color:#888\">(%s)</small>",
+        i, pxh, (em == PXM_MOV1 || em == PXM_MOV2) ? "1" : "0", label, mtxt);
+      if (!isfx) plugStatusHtml(p, i);   // v3.26
+      p->printf("</td><td class=\"value\">%s%s</td>"
         "<td class=\"control\"><form action=\"%s\" method=\"get\" onsubmit=\"event.preventDefault();submitAjax(this);\"><label class=\"switch\">"
         "<input type=\"checkbox\" %s onchange=\"submitAjax(this.form);\"><span class=\"slider-switch\"></span></label></form></td></tr>",
-        i, pxh, (em == PXM_MOV1 || em == PXM_MOV2) ? "1" : "0", label, mtxt, dotSpan, wtxt, action,
+        dotSpan, wtxt, action,
         (em == PXM_MOV1 || em == PXM_MOV2) ? (eo ? "checked" : "") : chkd);   // v3.11: nachtlampje/manueel = echte stand
       if (isfx) {   // v3.11: live strookinstellingen onder de strookrij (aantal en naam: /settings)
         p->print(F("<tr><td colspan=\"3\" style=\"padding:6px 10px 12px 24px;font-size:13px;\"><form id=\"fxa\" onsubmit=\"return fxApply(this);\">"
@@ -3347,8 +3509,18 @@ server.on("/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
       "<span class=\"pcv\">R<input type=\"number\" min=\"0\" max=\"255\" style=\"width:54px;\" oninput=\"pcN(this)\">"
       "G<input type=\"number\" min=\"0\" max=\"255\" style=\"width:54px;\" oninput=\"pcN(this)\">"
       "B<input type=\"number\" min=\"0\" max=\"255\" style=\"width:54px;\" oninput=\"pcN(this)\"></span> "
-      "<input type=\"number\" name=\"px_watt_%d\" min=\"0\" max=\"500\" step=\"0.1\" value=\"%.1f\" style=\"width:64px;\"> W</div>",   // v3.18
+      "<input type=\"number\" name=\"px_watt_%d\" min=\"0\" max=\"500\" step=\"0.1\" value=\"%.1f\" style=\"width:64px;\"> W",   // v3.18
       i, px_col_en[i] ? " checked" : "", i, px_col[i][0], px_col[i][1], px_col[i][2], i, px_watt[i] / 10.0f);
+    {   // v3.26: stopcontacten
+      char k[12]; snprintf(k, sizeof(k), "plug_%d", i);
+      String v = preferences.isKey(k) ? preferences.getString(k, "") : String();
+      p->printf("<br><span style=\"font-size:12px;\">Stopcontacten: <input type=\"text\" name=\"plug_%d\" maxlength=\"%d\" "
+        "placeholder=\"192.168.0.12:Naam\" style=\"width:60%%;\" value=\"", i, PLUG_CFG_LEN - 1);
+      printEsc(p, v.c_str());
+      p->print("\">");
+      if (v.length()) p->printf(" (%d herkend)", plugCount(i));
+      p->print("</span></div>");
+    }
   }
   if (hasFx())   // v3.18: vermogen van de hele strook bij vol wit
     p->printf("<div style=\"margin:6px 0;\">Effectstrook (%u px): vermogen bij vol wit "
@@ -3357,7 +3529,9 @@ server.on("/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
   p->print(F("<span style=\"font-size:12px;color:#666;\">Beweging: aan bij beweging in het donker (niet in bed-modus), tik = altijd aan. "
     "Nachtlampje: aan 's nachts (bron hierboven), uit in bed-modus, tik = handmatig tot de volgende dag/nacht-overgang. "
     "Zonder eigen kleur volgt de pixel de kamerkleur. MOV2-pixels werken enkel als MOV2 aan staat. "
-    "W = vermogen van de lamp bij vol aan (meten op de zekering; 0 = niet meetellen).</span></td></tr>"));
+    "W = vermogen van de lamp bij vol aan (meten op de zekering; 0 = niet meetellen).<br>"
+    "Stopcontacten gaan samen met de lamp aan en uit: ip:naam, meerdere met een komma (max. 3). Shelly: 192.168.0.12:Naam. "
+    "Edimax: E voor het ip, E192.168.0.11:Naam.</span></td></tr>"));
 
 
   p->printf("<tr><td class=\"lbl\">Optionele sensoren<span style=\"font-size:11px;color:#c60;\"> (herstart nodig)</span></td><td class=\"inp\">"
@@ -3637,6 +3811,15 @@ server.on("/save_settings", HTTP_ANY, [](AsyncWebServerRequest *request) {   // 
       w[i] = request->hasArg(an) ? (uint16_t)constrain((long)lroundf(request->arg(an).toFloat() * 10.0f), 0L, 5000L) : px_watt[i];
     }
     preferences.putBytes("px_watt", w, sizeof(w));
+    // v3.26: stopcontacten per gewone pixel; leeg = sleutel weg
+    for (int i = 0; i < pixels_num; i++) {
+      char k[12]; snprintf(k, sizeof(k), "plug_%d", i);
+      if (!request->hasArg(k)) continue;
+      String v = request->arg(k); v.trim();
+      if (v.length() >= PLUG_CFG_LEN) v = v.substring(0, PLUG_CFG_LEN - 1);
+      if (v.length()) preferences.putString(k, v);
+      else if (preferences.isKey(k)) preferences.remove(k);
+    }
   }
 
   // Pixel nicknames — tijdelijke String voor trim(), dan strlcpy naar char[]
@@ -4048,6 +4231,7 @@ void loop() {
     mov1_light = m1;
     mov2_light = m2;
   }
+  plugFollow();   // v3.26: stopcontacten volgen hun lamp
 
 
 

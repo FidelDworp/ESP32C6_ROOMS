@@ -28,6 +28,7 @@ Regels voor Powerpixels: [ROOM_STANDAARD §1.3](ROOM_STANDAARD.md#13-pixel-line-
 - Nummering zoals op de plaat (29/11): pixel 0 = eerste Powerpixel na de gastenkamer-ESP32, de strook hangt aan de uitgang van pixel 4. Het schema van 5/12 nummert zo.
 - In `/settings`: **5 gewone pixels** (eigen kleur wit) + effectstrook van **11** pixels "Podium pixels" (config 17/12 in `bin/` is de waarheid). De modus is per pixel vrij te kiezen.
 - **Vervangen 5/12:** Powerpixel 1 (Badkamer) gaf de data door, maar hield alle drie de kanalen aan, ook de indicatieledjes; vermoedelijk soldeerschade aan een halfgeleider. Na vervanging werkt alles. Zelfde symptoom later: eerst de schakelaar loskoppelen, dan de Powerpixel vervangen.
+- **Staande lamp (IKEA, 2 LED's, hoek WNW):** 230 V via een Edimax SP-2101W op **192.168.0.11** (vast in de stekker), volgt **pixel 2 Tafelspot** (v3.26). Veld "Stopcontacten" bij pixel 2: `E192.168.0.11:Staande lamp`; de schakelaar van de lamp zelf blijft aan. S2 (override van Maarten) bedient enkel de tafelspot, niet het stopcontact.
 - **Spanlampen:** Paulmann CorDuo Mac II, zie hieronder.
 - **Fix-draadjes** van de vijf Powerpixels naar **+12V**, via een eigen zekering van 2 A in het 12V-blok.
 - De drie schakelaars zijn van Maarten (twee aan de ingangsdeur, één in de badkamer). Ze blijven, parallel over OUT–GND: faalveilig zonder domotica, maar de controller ziet niet dat een lamp via de schakelaar brandt.
