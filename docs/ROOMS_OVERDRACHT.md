@@ -10,6 +10,7 @@ Start van een **nieuw gesprek met Claude** over de ROOM-sketch en de overstap va
 - **Nooit code zonder akkoord:** eerst een kort plan, dan code na **GO**. Eén stap per versie, met versiekop, daarna testen door FiDel.
 - **Versienummers tellen gewoon door**, zonder letters: sketch v3.21, v3.22, … · script v1.12, v1.13, …
 - **Alles via OTA.** Terminalcommando's voor Mac/RPi kant-en-klaar geven, met de verwachte bestandsgrootte.
+- **Flashen: bij elke nieuwe versie twee ingevulde Terminal-commando's** (FiDel 26/12, geldt voor alle Zarlar-projecten): downloaden van GitHub met `ls -l` en de verwachte grootte, daarna `curl -H "Expect:" … /update` met het juiste IP. Vorm: [ZARLAR_OVERDRACHT §1](https://github.com/FidelDworp/Zarlardinge-Home-Automation/blob/main/docs/ZARLAR_OVERDRACHT.md).
 - **`/json`-sleutels en bedieningsadressen niet wijzigen** zonder akkoord. Dashboard, RPi en Apps Script lezen op sleutel, niet op volgorde.
 - **Vóór een Sheet-wijziging simuleren** met de echte koprij (Claude leest de Sheet zelf via de Google Sheets-koppeling).
 - **Docs bijwerken bij elke stap**, beknopt, zonder achterhaalde info. De repo's zijn de enige bron. Geen sketches of `.md` in de chat tonen tenzij gevraagd.
