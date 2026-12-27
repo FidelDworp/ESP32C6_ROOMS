@@ -57,6 +57,8 @@ Photon-pinnen nagekeken in de productiesketches; ESP32-IO volgens de shield-mapp
 
 **R4 KEUK, pixel-line** (gezien in de kast 27/12/2026; gaat voor op de tekening): PowerPixel 0 = klok (R) · vrij (G) · raam (B); PowerPixel 1 = spots + raamstrip (kanalen parallel). **Gepland:** klok = eiken klokkast aan de oostmuur (slingerruimte + strip bovenop); eiland = strip onder de zitplaatsen, kabel ligt er maar is niet aangesloten, kanaal G is vrij. De drie kanalen van één PowerPixel gaan in de ROOM-sketch samen aan: apart bedienen = per kring een eigen PowerPixel (standaard §1.3).
 
+**R5 WASPL, thermostaat** (briefje op het shield, gezien 27/12/2026): op de Photon werkte de thermostaat niet met de interne pull-up, enkel met een weerstand van **10 kΩ**. De ESP32 gebruikt op Option pin 2 (IO10) ook een interne pull-up: bij de ombouw testen, en zo nodig 10 kΩ naar **3V3** zetten (nooit naar 5 V). De ControlPiXels: 0 = wasplaats, 1 = vestiaire + wc (R, G, B en GND naar de PWM-ingang van de 24V-drivers).
+
 ### 2.3 Meten vóór je de ESP32 aansluit
 
 **Eerst de 5 V op de klem van de controller:** minstens **4,7 V**, met alle lampen van de kast aan ([standaard](ROOM_STANDAARD.md) §1.3). Gemeten op 27/12/2026, vóór het splitsen van de 5 V: KEUK 4,63 V (lampen uit) en 4,34 V (aan), EETPL 4,57 V, BADK 4,64 V, WASPL 4,64 V. Na een korte onderbreking van de 5 V (zekering vervangen, 13:49) bleef de Photon van de wasplaats hangen; pas na een reset om 22 uur weer online. Te laag? Eerst oplossen.
