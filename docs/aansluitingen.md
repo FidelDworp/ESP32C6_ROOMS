@@ -55,6 +55,8 @@ Photon-pinnen nagekeken in de productiesketches; ESP32-IO volgens de shield-mapp
 | **R6 EETPL** | ombouwen naar 3V3 | niets (TSTAT via HVAC) | — |
 | **R7 ZITPL** | **nieuwe RoomSense-box** (nog niet in gebruik, bevestigd door FiDel 25/12/2026). Aan het plafond, naast de CO-sensor, komen 8 UTP-draden uit: RJ45-stekker eraan zetten, elke draad eerst doormeten, en pin 7 (GND) en 8 (3V3) controleren vóór het insteken | niets (TSTAT via HVAC) | SCD41 bij de controller (tv-wand, naast de tv); 2 Powerpixels + 12 klokpixels in de plaats van de 2 relais (die schakelen nu 12 V: muurspots, 4 lampen, en RGB-strip rond de tv). |
 
+**R4 KEUK, pixel-line** (gezien in de kast 27/12/2026; gaat voor op de tekening): PowerPixel 0 = klok (R) · vrij (G) · raam (B); PowerPixel 1 = spots + raamstrip (kanalen parallel). **Gepland:** klok = eiken klokkast aan de oostmuur (slingerruimte + strip bovenop); eiland = strip onder de zitplaatsen, kabel ligt er maar is niet aangesloten, kanaal G is vrij. De drie kanalen van één PowerPixel gaan in de ROOM-sketch samen aan: apart bedienen = per kring een eigen PowerPixel (standaard §1.3).
+
 ### 2.3 Meten vóór je de ESP32 aansluit
 
 Per room, met de kabels aangesloten op de sensoren maar **nog niet op het shield**:
