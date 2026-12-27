@@ -59,7 +59,9 @@ Photon-pinnen nagekeken in de productiesketches; ESP32-IO volgens de shield-mapp
 
 ### 2.3 Meten vóór je de ESP32 aansluit
 
-Per room, met de kabels aangesloten op de sensoren maar **nog niet op het shield**:
+**Eerst de 5 V op de klem van de controller:** minstens **4,7 V**, met alle lampen van de kast aan ([standaard](ROOM_STANDAARD.md) §1.3). Gemeten op 27/12/2026, vóór het splitsen van de 5 V: KEUK 4,63 V (lampen uit) en 4,34 V (aan), EETPL 4,57 V, BADK 4,64 V. Te laag? Eerst oplossen.
+
+Daarna per room, met de kabels aangesloten op de sensoren maar **nog niet op het shield**:
 
 1. Voeding aanleggen zoals het shield die zal geven: RoomSense pin 8 = 3V3; Option pin 1 = 5 V en pin 8 = 3V3. Kan ook met de labovoeding.
 2. Op elke **signaalader** van beide RJ45's tegen GND meten: in rust, en bij beweging voor de PIR's.
@@ -67,6 +69,18 @@ Per room, met de kabels aangesloten op de sensoren maar **nog niet op het shield
 4. Hoger? Niet aansluiten: eerst de oorzaak zoeken (sensor op 5 V, pull-up naar 5 V).
 
 Tip: een **1 kΩ in serie** op de MOV2-ader (bv. in het klemmenbordje) beschermt de ESP32 als er toch eens iets misloopt, en hindert de werking niet.
+
+### 2.4 Pixellatten voor slaapkamer en eetplaats (ontwerp 27/12/2026)
+
+16 aluminium latten met elk **29 adresseerbare leds** (5 V, WS2812-type), in serie op de muur, onder aan de bruine betonplexplank.
+
+- **Richting:** de rode pijl op het deksel wijst van ingang naar uitgang. **Ingang** (DI, kant van het klemmetje): rood = +5 V, **geel = data**, zwart = min. **Uitgang** (DO): rood = +5 V, **wit = data**, zwart = min. Van lat naar lat: wit op geel.
+- **Stroom:** één lat vol wit 1,7 A; alle 16 samen 28 A. Max. stroom van de strook in `/settings`: **6 A per kamer**.
+- **Hoogstens 300 pixels per controller** = 10 latten. De 16 latten dus over twee controllers.
+- **5 V injecteren om de 2 latten**, op rood én zwart, vanaf een doorlopende draad van 2,5 mm² langs de plank. De dunne draadjes van de latten mogen niet de stroom van de hele reeks dragen.
+- **5 V uit de kelder** (linkerstrip verdeelkast badkamer, zekering 15 A), met een eigen zekering per kamer (7,5 A). Niet van de controllers-5 V.
+- **Min van de strip verbinden met de min van de controller**, anders werkt de data niet.
+- Eerst één lat testen, dan pas de reeks vastschroeven. Flikkert de eerste led: 74AHCT125 op de data.
 
 ## 3. Bij elke nieuwe SCD41
 

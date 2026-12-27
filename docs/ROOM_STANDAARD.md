@@ -63,6 +63,16 @@ Voor de sketch is een Powerpixel dus een pixel in de reeks met een eigen bijnaam
 
 De oudere PowerpiXel v4.0 (Eagle, 2018, SI2300-inversie, zonder opto) mag blijven waar hij werkt, maar nieuwe kringen krijgen een TRIO.
 
+**Voeding van de controller (metingen 27/12/2026):**
+
+| Regel | Waarom |
+|---|---|
+| **Minstens 4,7 V op de 5V-klem, met alle lampen van de kast aan.** Altijd twee keer meten: lampen uit en lampen aan | In de keuken stond er 4,63 V (uit) en 4,34 V (aan). Een Photon verdraagt dat (vanaf 3,6 V), een ESP32 heeft dan geen reserve bij een wifi-piek. Gastenkamer: brown-out op 9/12 |
+| **De lampstroom van 12 V trekt ook de 5 V naar beneden** | De min is gemeenschappelijk: het verlies in de min telt mee op 5 V |
+| **Zarlar shield v2.0: enkel 5 V op de schroefklem.** De omvormer van 6–23 V is een lege plaats op de print. Pas als hij erop zit én het baantje **"CUT if regulator"** doorgesneden is, mag er 12 V op | Anders gaat de 12 V recht naar de ESP32 |
+| **De 5 V van pixelstrips komt van de 5V-klem of een eigen leiding, niet via het shield.** Enkel de data komt van het shield | De PTC op het shield laat 500 mA door; 11 pixels op vol wit trekken al ±0,7 A |
+| **Lange strips krijgen eigen draden, plus én min** | Anders zakt de controller mee als de strip brandt |
+
 ### 1.4 Generieke I/O: de vrije pinnen
 
 De pinnen van RoomSense en Option die niet voor de kern of de opties gebruikt worden, blijven **beschikbaar als generieke I/O**. Zo kun je er later iets mee schakelen of monitoren zonder de sketch aan te passen.
@@ -117,4 +127,4 @@ De pinnen van RoomSense en Option die niet voor de kern of de opties gebruikt wo
 
 ## 4. Historiek
 
-v1.0 (6/11/2026) eerste vastgelegde standaard · v1.1 TSL2561 nooit meer op een room · v1.2 USB-poort "UART", I2C-pull-ups, eigen DHT22-uitlezing · v1.3 regels voor Powerpixels · v1.4 zekering per kring op maat · v1.5 GP3 = Generic ADC, LDR 100 = licht, WiFi en mDNS · v1.6 pixelmodi en eigen kleur · v1.7 effectstrook, configbestand · **v1.8 (5/12)** vermogen per lamp, waarschuwingsmails.
+v1.0 (6/11/2026) eerste vastgelegde standaard · v1.1 TSL2561 nooit meer op een room · v1.2 USB-poort "UART", I2C-pull-ups, eigen DHT22-uitlezing · v1.3 regels voor Powerpixels · v1.4 zekering per kring op maat · v1.5 GP3 = Generic ADC, LDR 100 = licht, WiFi en mDNS · v1.6 pixelmodi en eigen kleur · v1.7 effectstrook, configbestand · v1.8 (5/12) vermogen per lamp, waarschuwingsmails · **v1.9 (27/12)** voeding van de controller en van pixelstrips.

@@ -96,6 +96,7 @@ Klaar. Laat Filip weten dat de controller vervangen is.
 | Probleem | Oplossing |
 |---|---|
 | Chrome vindt de devkit niet | Andere USB-C-kabel (veel kabels laden enkel op); poort **"UART"** gebruiken; BOOT + RESET (stap 2.3) |
+| De controller herstart telkens, of valt uit als de lampen aangaan | Meet de 5 V op de schroefklem van het shield, met alle lampen aan: minstens 4,7 V. Kijk de 5V-zekeringen na. **Nooit 12 V op die klem** |
 | "ROOM-Testroom" verschijnt niet | 1 minuut wachten; stroom eraf en terug erop |
 | Na stap 4 geen verbinding met het Wi-Fi van thuis | Wachtwoord fout getypt: de controller maakt na een halve minuut een nood-netwerk "ROOM-<naam>"; daarmee verbinden en stap 4 herhalen |
 | Na het terugzetten onbereikbaar | Surf naar het vaste IP uit de tabel; lukt dat niet: Filip bellen |
