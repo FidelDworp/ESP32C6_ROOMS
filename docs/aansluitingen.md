@@ -32,7 +32,7 @@ Photon-pinnen nagekeken in de productiesketches; ESP32-IO volgens de shield-mapp
 
 **SCD41:** 4× GY-SCD41 (5 nov). De sensor komt bij de controller op de I2C-bus (IO13/IO11): minstens 10–20 cm van de controller en de pixels, en niet erboven. Hij vervangt de CM1106 in de gastenkamer en op de TESTROOM; de keukensensor verhuist naar de tv-wand in de ZITPL. De DHT22 blijft.
 
-**Thermostaat:** KEUK, EETPL en ZITPL zijn rechtstreeks bedraad naar de HVAC. Gastenkamer, BADK, INKOM en WASPL sturen een bericht naar de HVAC.
+**Thermostaat:** KEUK, EETPL en ZITPL zijn rechtstreeks bedraad naar de HVAC. Gastenkamer, BADK, INKOM en WASPL sturen een bericht naar de HVAC (Photon: via de Particle-cloud). **Na de overstap op ESP32** stuurt de RPi dat bericht (server.js v2.17, 28/12/2026): zet de kamer aan op `/hvac.html` van de portal zodra haar Photon weg is.
 
 **HC-SR501:** voeding 5 V, maar de uitgang is 3,3 V (er zit een 3,3 V-regelaar op het moduletje). Een serieweerstand met klemdiodes volstaat dus als bescherming.
 
