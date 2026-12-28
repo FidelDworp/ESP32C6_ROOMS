@@ -95,6 +95,26 @@ Tip: een **1 kΩ in serie** op de MOV2-ader (bv. in het klemmenbordje) beschermt
 1. Gastenkamer als eerste room: opstarten volgens [BANDB](BANDB.md) §5.
 2. De andere rooms één per één: RoomSense ombouwen naar 3V3, meten (§2.3), ESP32 in de plaats van de Photon, zelfde sketch. Na het instellen het configbestand downloaden naar `bin/`.
 
-## 5. Open punt
+## 5. Idee: radar LD2420 in de RoomSense in plaats van de AM312 (28/12/2026)
+
+**Waarom:** een radar ziet ook iemand die stilzit, een AM312 niet. Eerste kandidaat: boven de zetel in de zitplaats, zodat het licht niet uitgaat tijdens het tv-kijken. Vier stuks besteld (21/12), om te proberen.
+
+| Gegeven (fabrikant) | Waarde |
+|---|---|
+| Voeding | 3,0–3,6 V, gemiddeld 50 mA |
+| Frequentie · hoek | 24 GHz · ±60° |
+| Bereik aan de muur | beweging 8 m · kleine beweging 6 m |
+| Bereik aan het plafond | beweging 5 m · kleine beweging 4 m |
+| Uitgang aanwezigheid | 3,3 V = iemand aanwezig, 0 V = niemand |
+| Instellen (afstand, gevoeligheid, wachttijd) | via UART, 115200 baud |
+| Afmetingen | 20 × 20 mm |
+
+**Aansluiten (te proberen):** 3V3 → RoomSense 8 · GND → RoomSense 7 · OT2 → RoomSense 2 (IO5). Eerst meten welke pin de aanwezigheid geeft: dat kan per firmware verschillen.
+
+**Werkt nog niet met ROOM v3.26.** De sketch reageert op de overgang van hoog naar laag. Bij een AM312 is dat het einde van de korte puls, dus de lamp gaat enkele seconden te laat aan. De radar blijft hoog zolang er iemand is: de lamp zou pas aangaan als die persoon weggaat. Nodig (na GO, versie nog te bepalen): reageren zodra het signaal hoog wordt, en de lichttijd blijven verlengen zolang het hoog is. Dat maakt ook de AM312 sneller.
+
+**Let op:** radar kijkt door hout, gips en kunststof (dus ook door het kastje), maar niet door metaal. Hij kan mensen in de kamer ernaast zien, en bewegende gordijnen of een ventilator als aanwezigheid nemen.
+
+## 6. Open punt
 
 - Is de pinvolgorde van de RJ45 op het shield (pin 1–8) dezelfde als de klemvolgorde op de tekening?
