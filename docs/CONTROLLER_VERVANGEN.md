@@ -12,7 +12,8 @@ Werkt het ergens niet, stop dan en vraag het aan Filip (of aan Claude, met een f
 |---|---|---|---|
 | Eetplaats (room80) | `192.168.0.80` | http://eetplaats.local/ | `Eetplaats_config_2026-12-17.json` |
 | Gastenkamer | `192.168.0.75` | http://b-b.local/ (of het IP) | `BB_config_2026-12-17.json` |
-| Badkamer · Inkom · Keuken · Wasplaats · Zitplaats | `.76` · `.77` · `.78` · `.79` · `.81` | `http://<kamernaam>.local/` | na hun overstap op de ESP32 |
+| Keuken | `192.168.0.78` | http://keuken.local/ | `Keuken_config_2026-12-28.json` (nog niet in de kast geplaatst) |
+| Badkamer · Inkom · Wasplaats · Zitplaats | `.76` · `.77` · `.79` · `.81` | `http://<kamernaam>.local/` | na hun overstap op de ESP32 |
 
 De adres-naam (`….local`) volgt uit de kamernaam: kleine letters, spaties en tekens worden een streepje. Het IP-adres werkt altijd.
 
